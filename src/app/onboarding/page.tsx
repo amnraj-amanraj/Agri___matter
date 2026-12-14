@@ -15,6 +15,8 @@ export default function OnboardingPage() {
   const router = useRouter();
 
   const [step, setStep] = useState(1);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Form State
   const [lang, setLang] = useState<'en' | 'hi'>(language);
@@ -30,19 +32,27 @@ export default function OnboardingPage() {
   const [cropStage, setCropStage] = useState(activeCrop?.crop_stage || 'Vegetative');
   const districts = getDistrictsForState(state);
 
-  const handleFinish = () => {
-    setLanguage(lang);
-    updateProfile({ language: lang, state, district, village });
-    updateFarm({ land_size: Number(landSize), irrigation_type: irrigation as any, soil_type: soilType as any });
-    setActiveCrop({
-      id: 'farmer-crop-1',
-      farm_id: farm?.id || 'demo-farm-id',
-      crop_id: 'crop-2',
-      crop_stage: cropStage as any,
-      sowing_date: '2025-11-15',
-      crop_name: cropName
-    });
-    router.push('/dashboard');
+  const handleFinish = async () => {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      setLanguage(lang);
+      await updateProfile({ language: lang, state, district, village });
+      updateFarm({ land_size: Number(landSize), irrigation_type: irrigation as any, soil_type: soilType as any });
+      setActiveCrop({
+        id: 'farmer-crop-1',
+        farm_id: farm?.id || 'demo-farm-id',
+        crop_id: 'crop-2',
+        crop_stage: cropStage as any,
+        sowing_date: new Date().toISOString().slice(0, 10),
+        crop_name: cropName
+      });
+      router.push('/dashboard');
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Could not save your profile. Please try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -80,6 +90,7 @@ export default function OnboardingPage() {
       </div>
 
       <Card className="shadow-lg border-emerald-200">
+        {saveError && <p role="alert" className="mb-4 rounded-xl border border-red-300 bg-red-50 p-3 text-xs font-semibold text-red-800">{saveError}</p>}
         
         {/* Step 1: Language & Location */}
         {step === 1 && (
@@ -262,8 +273,8 @@ export default function OnboardingPage() {
 
             <div className="flex gap-3">
               <Button variant="outline" fullWidth onClick={() => setStep(2)}>Back</Button>
-              <Button fullWidth size="lg" onClick={handleFinish}>
-                <span>Save Profile & Open Dashboard</span>
+              <Button fullWidth size="lg" disabled={saving} onClick={handleFinish}>
+                <span>{saving ? 'Saving profile…' : 'Save Profile & Open Dashboard'}</span>
                 <CheckCircle2 className="w-5 h-5 ml-2" />
               </Button>
             </div>

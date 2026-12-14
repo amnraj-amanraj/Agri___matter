@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useLanguage } from '@/context/LanguageContext';
 import { useAuth } from '@/context/AuthContext';
 import { LanguageToggle } from '@/components/LanguageToggle';
@@ -13,9 +14,11 @@ import { Sprout, Menu, X, CloudSun, Leaf, FlaskConical, Bot, User, ShieldAlert, 
 
 export const Navbar: React.FC = () => {
   const { t } = useLanguage();
-  const { isLoggedIn, user, logout, openAuthModal } = useAuth();
+  const { isLoggedIn, isAdmin, user, logout, openAuthModal } = useAuth();
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
   const { theme, toggleTheme, mounted } = useTheme();
 
   const navLinks = [
@@ -30,6 +33,18 @@ export const Navbar: React.FC = () => {
     { href: '/crop-doctor', label: 'Crop check', icon: Stethoscope },
     { href: '/admin', label: t.nav.admin, icon: ShieldAlert },
   ];
+  const visibleNavLinks = navLinks.filter((link) => link.href !== '/admin' || isAdmin);
+
+  const handleLogout = async () => {
+    setLogoutError(null);
+    try {
+      await logout();
+      setMobileMenuOpen(false);
+      router.replace('/login');
+    } catch {
+      setLogoutError('Could not sign out. Please try again.');
+    }
+  };
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur border-b border-emerald-100 dark:border-slate-800 shadow-sm transition-colors">
@@ -55,7 +70,7 @@ export const Navbar: React.FC = () => {
 
           {/* Desktop Navigation Links */}
           <nav className="hidden lg:flex items-center space-x-1">
-            {navLinks.map((link) => {
+            {visibleNavLinks.map((link) => {
               const Icon = link.icon;
               const isActive = pathname === link.href;
               return (
@@ -97,6 +112,13 @@ export const Navbar: React.FC = () => {
                   <User className="w-4 h-4 text-agri-green-700" />
                   <span>{user?.full_name || 'Farmer Profile'}</span>
                 </Link>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="px-3 py-1.5 rounded-xl border border-red-200 text-xs font-bold text-red-700 hover:bg-red-50"
+                >
+                  {t.nav.logout}
+                </button>
               </div>
             ) : (
               <button
@@ -130,11 +152,16 @@ export const Navbar: React.FC = () => {
           </div>
         </div>
       </div>
+      {logoutError && (
+        <p role="alert" className="mx-auto max-w-7xl px-4 pb-2 text-right text-xs font-semibold text-red-700 sm:px-6 lg:px-8">
+          {logoutError}
+        </p>
+      )}
 
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
         <div className="lg:hidden border-b border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-4 pt-2 pb-4 space-y-2">
-          {navLinks.map((link) => {
+          {visibleNavLinks.map((link) => {
             const Icon = link.icon;
             const isActive = pathname === link.href;
             return (
@@ -164,10 +191,8 @@ export const Navbar: React.FC = () => {
 
             {isLoggedIn ? (
               <button
-                onClick={() => {
-                  logout();
-                  setMobileMenuOpen(false);
-                }}
+                type="button"
+                onClick={handleLogout}
                 className="text-xs font-bold text-red-600 hover:underline"
               >
                 {t.nav.logout}

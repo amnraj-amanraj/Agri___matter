@@ -2,13 +2,20 @@ export type Language = 'en' | 'hi';
 
 export interface UserProfile {
   id: string;
+  uid?: string;
+  email?: string;
+  fullName?: string;
   full_name: string;
   phone?: string;
+  mobileNumber?: string;
+  preferredLanguage?: Language;
   language: Language;
   state: string;
   district: string;
   village?: string;
+  createdAt?: string;
   created_at?: string;
+  role?: 'farmer';
 }
 
 export interface Farm {

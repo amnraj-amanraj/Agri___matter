@@ -16,12 +16,50 @@ export default function ProfilePage() {
   const [phone, setPhone] = useState(user?.phone || '9876543210');
   const [village, setVillage] = useState(user?.village || 'Samrala');
   const [isSaved, setIsSaved] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [statusError, setStatusError] = useState<string | null>(null);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateProfile({ full_name: fullName, phone, village });
-    setIsSaved(true);
-    setTimeout(() => setIsSaved(false), 3000);
+    if (fullName.trim().length < 2) {
+      setStatusError('Enter your full name.');
+      return;
+    }
+    if (!/^\d{10}$/.test(phone.replace(/\D/g, ''))) {
+      setStatusError('Enter a valid 10-digit Indian mobile number.');
+      return;
+    }
+    setIsSaving(true);
+    setStatusError(null);
+    try {
+      await updateProfile({ full_name: fullName, phone, village });
+      setIsSaved(true);
+      setTimeout(() => setIsSaved(false), 3000);
+    } catch (error) {
+      setStatusError(error instanceof Error ? error.message : 'Could not save your profile.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    setLogoutError(null);
+    try {
+      await logout();
+    } catch (error) {
+      setLogoutError(error instanceof Error ? error.message : 'Could not sign out. Please try again.');
+    }
+  };
+
+  const handleLanguageChange = async (nextLanguage: 'en' | 'hi') => {
+    setLanguage(nextLanguage);
+    try {
+      await updateProfile({ language: nextLanguage });
+      setStatusError(null);
+    } catch (error) {
+      setStatusError(error instanceof Error ? error.message : 'Could not save your language preference.');
+    }
   };
 
   return (
@@ -38,7 +76,7 @@ export default function ProfilePage() {
           </p>
         </div>
 
-        <Button variant="danger" size="sm" onClick={logout}>
+        <Button variant="danger" size="sm" onClick={handleLogout}>
           <LogOut className="w-4 h-4 mr-1" />
           <span>{t.nav.logout}</span>
         </Button>
@@ -50,6 +88,8 @@ export default function ProfilePage() {
           <span>Profile details saved successfully!</span>
         </div>
       )}
+      {statusError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-xs font-semibold text-red-800">{statusError}</p>}
+      {logoutError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-xs font-semibold text-red-800">{logoutError}</p>}
 
       {/* Profile Form */}
       <Card className="space-y-4 border-emerald-200">
@@ -60,10 +100,21 @@ export default function ProfilePage() {
 
         <form onSubmit={handleSave} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="sm:col-span-2">
+              <label htmlFor="profile-email" className="block text-xs font-extrabold text-agri-green-900 mb-1">Email address</label>
+              <input
+                id="profile-email"
+                type="email"
+                value={user?.email || ''}
+                readOnly
+                className="w-full p-3 rounded-xl border border-gray-300 bg-gray-50 font-bold text-sm"
+              />
+            </div>
             
             <div>
-              <label className="block text-xs font-extrabold text-agri-green-900 mb-1">Full Name</label>
+              <label htmlFor="profile-name" className="block text-xs font-extrabold text-agri-green-900 mb-1">Full Name</label>
               <input
+                id="profile-name"
                 type="text"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
@@ -72,8 +123,9 @@ export default function ProfilePage() {
             </div>
 
             <div>
-              <label className="block text-xs font-extrabold text-agri-green-900 mb-1">Phone Number</label>
+              <label htmlFor="profile-phone" className="block text-xs font-extrabold text-agri-green-900 mb-1">Phone Number</label>
               <input
+                id="profile-phone"
                 type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
@@ -84,8 +136,9 @@ export default function ProfilePage() {
           </div>
 
           <div>
-            <label className="block text-xs font-extrabold text-agri-green-900 mb-1">Village / Town</label>
+            <label htmlFor="profile-village" className="block text-xs font-extrabold text-agri-green-900 mb-1">Village / Town</label>
             <input
+              id="profile-village"
               type="text"
               value={village}
               onChange={(e) => setVillage(e.target.value)}
@@ -93,8 +146,8 @@ export default function ProfilePage() {
             />
           </div>
 
-          <Button type="submit" size="md">
-            <span>{t.common.save}</span>
+          <Button type="submit" size="md" disabled={isSaving}>
+            <span>{isSaving ? 'Saving…' : t.common.save}</span>
           </Button>
         </form>
       </Card>
@@ -140,14 +193,14 @@ export default function ProfilePage() {
           <Button
             variant={language === 'hi' ? 'primary' : 'outline'}
             size="sm"
-            onClick={() => setLanguage('hi')}
+            onClick={() => { void handleLanguageChange('hi'); }}
           >
             हिंदी
           </Button>
           <Button
             variant={language === 'en' ? 'primary' : 'outline'}
             size="sm"
-            onClick={() => setLanguage('en')}
+            onClick={() => { void handleLanguageChange('en'); }}
           >
             English
           </Button>

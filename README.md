@@ -13,7 +13,7 @@ The active application is built with the Next.js App Router in `src/app`. Older 
 - **Fertilizer guide:** Browse recommendations by crop growth stage, with safety guidance.
 - **Crop doctor:** Explore crop issue and disease information.
 - **Mandi prices:** Search official Agmarknet records by state, district, and commodity. Results include market, variety, date, and min/modal/max prices. Requests are paginated and cached; empty results are clearly identified rather than replaced with sample prices.
-- **Farm planning and profiles:** Record farm details and active crops for the standalone demo experience.
+- **Accounts and profiles:** Firebase Authentication handles email/password accounts; farmer profile documents are stored in Firestore. Farm and crop settings remain in browser storage.
 - **Agriculture explorer:** Browse state-level agriculture information.
 - **AI assistant:** Ask farming questions using the text and voice interface. AI integration requires server-side configuration.
 
@@ -34,17 +34,37 @@ npm ci
 
 ### Configure environment variables
 
-Create a `.env.local` file in the repository root when configuring live Mandi prices or the optional AI integration:
+Create a `.env.local` file in the repository root when configuring Firebase, live Mandi prices, or the optional AI integration:
 
 ```env
+NEXT_PUBLIC_FIREBASE_API_KEY=your_firebase_web_api_key
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=your_project_id.firebaseapp.com
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=your_project_id
+NEXT_PUBLIC_FIREBASE_APP_ID=your_firebase_web_app_id
 DATA_GOV_API_KEY=your_data_gov_in_api_key
 DATA_GOV_MANDI_RESOURCE_ID=your_agmarknet_resource_id
 GEMINI_API_KEY=your_gemini_api_key
 ```
 
-`DATA_GOV_API_KEY` and `DATA_GOV_MANDI_RESOURCE_ID` are required for live Mandi prices. `GEMINI_API_KEY` is optional and is used by the AI integration. Keep real credentials in `.env.local`, do not commit that file, and do not prefix private keys with `NEXT_PUBLIC_`. Credentials are read by server-side API routes only.
+The Firebase values above are the public web-app configuration from Firebase Console → Project settings → Your apps. They are required to enable email/password sign-in and Firestore profile storage. Do not put Firebase service-account credentials in client environment variables.
+
+`DATA_GOV_API_KEY` and `DATA_GOV_MANDI_RESOURCE_ID` are required for live Mandi prices. `GEMINI_API_KEY` is optional and is used by the AI integration. Keep `.env.local` uncommitted. The Mandi and Gemini credentials are private server-side values and must not use the `NEXT_PUBLIC_` prefix; Firebase web-app settings are public client configuration, not service-account credentials.
 
 If the Mandi credentials are not configured, the API reports a configuration error and the interface does not show invented prices.
+
+### Enable Firebase Authentication and Firestore
+
+1. In Firebase Console, enable the **Email/Password** sign-in provider and create a Cloud Firestore database.
+2. Register or reuse the Firebase web app for this project and set the four `NEXT_PUBLIC_FIREBASE_*` values above in `.env.local`.
+3. Add the Firebase project's CLI alias with `firebase use --add`, then deploy the included profile rules:
+
+   ```bash
+   firebase deploy --only firestore:rules
+   ```
+
+4. Restart the Next.js server after changing `.env.local`.
+
+The app writes profiles to `users/{uid}`. Firestore rules restrict each profile to its owner and prevent changes to `uid`, `email`, `createdAt`, and `role`. The Admin route additionally requires a trusted Firebase Authentication custom claim (`admin: true`); never grant that claim from client code or a user-editable profile field. Account sessions persist through Firebase Authentication. Farm and active-crop settings are still stored locally per signed-in UID, not in Firestore.
 
 ### Start the development server
 
@@ -65,6 +85,9 @@ npm run dev -- -p 3001
 | Route | Description |
 | --- | --- |
 | `/` | Landing page and agriculture explorer |
+| `/login` | Email/password sign-in and password reset |
+| `/signup` | Farmer account registration |
+| `/onboarding` | Farmer and farm preferences |
 | `/dashboard` | Farmer overview and quick actions |
 | `/mandi` | Official mandi price search |
 | `/weather` | Weather forecasts and farming advisories |
@@ -100,6 +123,8 @@ npm run start
 | `src/app/api/` | Server-side routes for weather, advice, AI, and Mandi data |
 | `src/components/` | Shared interface components and farmer tools |
 | `src/context/` | Authentication, language, and theme providers |
+| `src/lib/firebase.ts` | Singleton Firebase web app, Auth, and Firestore setup |
+| `firestore.rules` | Owner-only Firestore user-profile security rules |
 | `src/data/` | Application datasets, including the static state/district mapping |
 | `src/data/india-districts.json` | Bundled state, union territory, and district options |
 | `src/lib/` | API clients, advisory logic, translations, and data normalization |
