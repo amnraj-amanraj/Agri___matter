@@ -1,33 +1,315 @@
-import { WeatherForecast } from '@/types';
+import { WeatherForecast, WeatherLocationCandidate } from '@/types';
 
-const labels: Record<number, string> = { 0: 'Clear sky', 1: 'Mostly clear', 2: 'Partly cloudy', 3: 'Overcast', 45: 'Foggy', 48: 'Foggy', 51: 'Light drizzle', 53: 'Drizzle', 55: 'Heavy drizzle', 61: 'Light rain', 63: 'Rain', 65: 'Heavy rain', 80: 'Rain showers', 81: 'Rain showers', 82: 'Heavy showers', 95: 'Thunderstorm', 96: 'Thunderstorm', 99: 'Thunderstorm' };
-type ApiData = {
-  current?: { temperature_2m?: number; precipitation?: number; weather_code?: number; wind_speed_10m?: number; relative_humidity_2m?: number };
-  hourly?: { time?: string[]; temperature_2m?: number[]; relative_humidity_2m?: number[]; precipitation_probability?: number[]; precipitation?: number[]; wind_speed_10m?: number[]; weather_code?: number[]; evapotranspiration?: number[]; soil_temperature_0cm?: number[]; soil_moisture_0_to_1cm?: number[]; soil_moisture_1_to_3cm?: number[]; soil_moisture_3_to_9cm?: number[] };
-  daily?: { time?: string[]; weather_code?: number[]; temperature_2m_max?: number[]; temperature_2m_min?: number[]; sunrise?: string[]; sunset?: string[]; precipitation_sum?: number[]; precipitation_probability_max?: number[]; wind_speed_10m_max?: number[]; et0_fao_evapotranspiration?: number[] };
+const labels: Record<number, string> = {
+  0: 'Clear sky',
+  1: 'Mostly clear',
+  2: 'Partly cloudy',
+  3: 'Overcast',
+  45: 'Foggy',
+  48: 'Foggy',
+  51: 'Light drizzle',
+  53: 'Drizzle',
+  55: 'Heavy drizzle',
+  61: 'Light rain',
+  63: 'Rain',
+  65: 'Heavy rain',
+  80: 'Rain showers',
+  81: 'Rain showers',
+  82: 'Heavy showers',
+  95: 'Thunderstorm',
+  96: 'Thunderstorm',
+  99: 'Thunderstorm',
 };
 
-export async function fetchWeatherData(lat = 29.34, lng = 79.56): Promise<WeatherForecast> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 7_000);
-  try {
-    const query = new URLSearchParams({ latitude: String(lat), longitude: String(lng), timezone: 'auto', forecast_days: '7', current: 'temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m', daily: 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,et0_fao_evapotranspiration', hourly: 'temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,wind_speed_10m,weather_code,evapotranspiration,soil_temperature_0cm,soil_moisture_0_to_1cm,soil_moisture_1_to_3cm,soil_moisture_3_to_9cm' });
-    const response = await fetch(`https://api.open-meteo.com/v1/forecast?${query}`, { signal: controller.signal, cache: 'no-store' });
-    if (!response.ok) throw new Error(`Weather service returned ${response.status}`);
-    const data = await response.json() as ApiData;
-    if (!data.current || !data.daily?.time?.length) throw new Error('Weather service returned incomplete data');
-    const daily = data.daily.time.slice(0, 7).map((date, index) => ({ date, dayName: index === 0 ? 'Today' : new Intl.DateTimeFormat('en-IN', { weekday: 'short' }).format(new Date(`${date}T12:00:00`)), tempMax: Math.round(data.daily?.temperature_2m_max?.[index] ?? 0), tempMin: Math.round(data.daily?.temperature_2m_min?.[index] ?? 0), precipitationProb: Math.round(data.daily?.precipitation_probability_max?.[index] ?? 0), precipitation: Number((data.daily?.precipitation_sum?.[index] ?? 0).toFixed(1)), sunrise: data.daily?.sunrise?.[index] ?? '', sunset: data.daily?.sunset?.[index] ?? '', windSpeed: Math.round(data.daily?.wind_speed_10m_max?.[index] ?? 0), evapotranspiration: Number((data.daily?.et0_fao_evapotranspiration?.[index] ?? 0).toFixed(1)), condition: labels[data.daily?.weather_code?.[index] ?? 0] || 'Partly cloudy' }));
-    const hourly = (data.hourly?.time || []).slice(0, 8).map((time, index) => ({ time: new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(time)), temp: Math.round(data.hourly?.temperature_2m?.[index] ?? 0), precipitationProb: Math.round(data.hourly?.precipitation_probability?.[index] ?? 0), precipitation: Number((data.hourly?.precipitation?.[index] ?? 0).toFixed(1)), humidity: Math.round(data.hourly?.relative_humidity_2m?.[index] ?? 0), windSpeed: Math.round(data.hourly?.wind_speed_10m?.[index] ?? 0), evapotranspiration: Number((data.hourly?.evapotranspiration?.[index] ?? 0).toFixed(1)), soilTemperature: Number((data.hourly?.soil_temperature_0cm?.[index] ?? 0).toFixed(1)), soilMoisture: Number((((data.hourly?.soil_moisture_0_to_1cm?.[index] ?? 0) + (data.hourly?.soil_moisture_1_to_3cm?.[index] ?? 0) + (data.hourly?.soil_moisture_3_to_9cm?.[index] ?? 0)) / 3).toFixed(2)), conditionCode: data.hourly?.weather_code?.[index] ?? 0 }));
-    const rainSoon = daily.slice(0, 2).some((day) => day.precipitationProb >= 60);
-    return { location: 'Your farm location', current: { temp: Math.round(data.current.temperature_2m ?? 0), humidity: Math.round(data.current.relative_humidity_2m ?? 0), windSpeed: Math.round(data.current.wind_speed_10m ?? 0), precipitation: Math.round(data.current.precipitation ?? 0), condition: labels[data.current.weather_code ?? 0] || 'Partly cloudy', conditionCode: data.current.weather_code ?? 0, icon: rainSoon ? 'CloudRain' : 'Sun' }, daily, hourly, farmingAdvice: rainSoon ? { en: 'Rain is likely soon. Avoid spraying, check drainage, and protect harvested produce.', hi: 'जल्द बारिश की संभावना है। छिड़काव न करें, जल निकासी जांचें और कटी फसल को सुरक्षित रखें।' } : { en: 'Weather is suitable for a field walk. Check soil moisture before irrigating.', hi: 'खेत की जांच के लिए मौसम अनुकूल है। सिंचाई से पहले मिट्टी की नमी जांचें।' } };
-  } catch (error) {
-    console.warn('Using offline weather fallback:', error);
-    return fallbackWeather();
-  } finally { clearTimeout(timeout); }
+type NumericSeries = Array<number | null>;
+
+type ApiData = {
+  current?: {
+    time?: string;
+    temperature_2m?: number;
+    precipitation?: number;
+    weather_code?: number;
+    wind_speed_10m?: number;
+    relative_humidity_2m?: number;
+  };
+  hourly?: {
+    time?: string[];
+    temperature_2m?: NumericSeries;
+    relative_humidity_2m?: NumericSeries;
+    precipitation_probability?: NumericSeries;
+    precipitation?: NumericSeries;
+    wind_speed_10m?: NumericSeries;
+    weather_code?: NumericSeries;
+    evapotranspiration?: NumericSeries;
+    soil_temperature_0cm?: NumericSeries;
+    soil_moisture_0_to_1cm?: NumericSeries;
+    soil_moisture_1_to_3cm?: NumericSeries;
+    soil_moisture_3_to_9cm?: NumericSeries;
+  };
+  daily?: {
+    time?: string[];
+    weather_code?: NumericSeries;
+    temperature_2m_max?: NumericSeries;
+    temperature_2m_min?: NumericSeries;
+    sunrise?: string[];
+    sunset?: string[];
+    precipitation_sum?: NumericSeries;
+    precipitation_probability_max?: NumericSeries;
+    wind_speed_10m_max?: NumericSeries;
+    et0_fao_evapotranspiration?: NumericSeries;
+  };
+};
+
+type GeocodingResponse = {
+  results?: Array<{
+    name?: string;
+    admin1?: string;
+    admin2?: string;
+    country?: string;
+    country_code?: string;
+    latitude?: number;
+    longitude?: number;
+  }>;
+};
+
+export class WeatherServiceError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'WeatherServiceError';
+  }
 }
 
-function fallbackWeather(): WeatherForecast {
-  const today = new Date();
-  const daily = Array.from({ length: 7 }, (_, index) => { const date = new Date(today); date.setDate(today.getDate() + index); return { date: date.toLocaleDateString('en-CA'), dayName: index === 0 ? 'Today' : date.toLocaleDateString('en-IN', { weekday: 'short' }), tempMax: 32, tempMin: 24, precipitationProb: 20, precipitation: 0, sunrise: '', sunset: '', windSpeed: 10, evapotranspiration: 0, condition: 'Forecast unavailable' }; });
-  return { location: 'Your farm location', current: { temp: 30, humidity: 65, windSpeed: 10, precipitation: 0, condition: 'Forecast unavailable', conditionCode: 0, icon: 'Sun' }, daily, hourly: ['06:00', '09:00', '12:00', '15:00', '18:00', '21:00'].map((time, index) => ({ time, temp: 25 + index, precipitationProb: 20, precipitation: 0, humidity: 65, windSpeed: 10, evapotranspiration: 0, soilTemperature: 0, soilMoisture: 0, conditionCode: 0 })), farmingAdvice: { en: 'Live forecast is temporarily unavailable. Check local conditions before spraying or irrigating.', hi: 'लाइव पूर्वानुमान अस्थायी रूप से उपलब्ध नहीं है। छिड़काव या सिंचाई से पहले स्थानीय मौसम जांचें।' } };
+export function isValidCoordinates(latitude: number, longitude: number): boolean {
+  return Number.isFinite(latitude)
+    && Number.isFinite(longitude)
+    && latitude >= -90
+    && latitude <= 90
+    && longitude >= -180
+    && longitude <= 180;
+}
+
+export async function fetchWeatherData(latitude: number, longitude: number): Promise<WeatherForecast> {
+  if (!isValidCoordinates(latitude, longitude)) {
+    throw new WeatherServiceError('A valid location is required to fetch weather.');
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 7_000);
+
+  try {
+    const query = new URLSearchParams({
+      latitude: String(latitude),
+      longitude: String(longitude),
+      timezone: 'auto',
+      forecast_days: '7',
+      current: 'temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m',
+      daily: 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,et0_fao_evapotranspiration',
+      hourly: 'temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,wind_speed_10m,weather_code,evapotranspiration,soil_temperature_0cm,soil_moisture_0_to_1cm,soil_moisture_1_to_3cm,soil_moisture_3_to_9cm',
+    });
+    const response = await fetch(`https://api.open-meteo.com/v1/forecast?${query}`, {
+      signal: controller.signal,
+      cache: 'no-store',
+    });
+
+    if (!response.ok) {
+      throw new WeatherServiceError(`Weather provider returned HTTP ${response.status}.`);
+    }
+
+    let data: ApiData;
+    try {
+      data = await response.json() as ApiData;
+    } catch {
+      throw new WeatherServiceError('Weather provider returned an invalid response.');
+    }
+    const current = data.current;
+    const dailyData = data.daily;
+    const hourlyData = data.hourly;
+
+    if (!current?.time || !dailyData?.time || dailyData.time.length < 7 || !hourlyData?.time?.length) {
+      throw new WeatherServiceError('Weather provider returned incomplete forecast data.');
+    }
+
+    const currentCode = requiredNumber(current.weather_code, 'current weather code');
+    const currentHourlyIndex = Math.max(
+      0,
+      hourlyData.time.findIndex((time) => time >= current.time!)
+    );
+    const hourly = hourlyData.time
+      .map((time, index) => ({ time, index }))
+      .filter(({ time }) => time >= current.time!)
+      .slice(0, 8)
+      .map(({ time, index }) => ({
+        time: time.split('T')[1]?.slice(0, 5) || time,
+        temp: Math.round(seriesValue(hourlyData.temperature_2m, index, 'hourly temperature')),
+        precipitationProb: Math.round(seriesValue(hourlyData.precipitation_probability, index, 'hourly precipitation probability')),
+        precipitation: roundOneDecimal(seriesValue(hourlyData.precipitation, index, 'hourly rainfall')),
+        humidity: Math.round(seriesValue(hourlyData.relative_humidity_2m, index, 'hourly humidity')),
+        windSpeed: Math.round(seriesValue(hourlyData.wind_speed_10m, index, 'hourly wind speed')),
+        evapotranspiration: roundOneDecimal(seriesValue(hourlyData.evapotranspiration, index, 'hourly evapotranspiration')),
+        soilTemperature: roundOneDecimal(seriesValue(hourlyData.soil_temperature_0cm, index, 'hourly soil temperature')),
+        soilMoisture: roundTwoDecimals((
+          seriesValue(hourlyData.soil_moisture_0_to_1cm, index, 'soil moisture 0-1 cm')
+          + seriesValue(hourlyData.soil_moisture_1_to_3cm, index, 'soil moisture 1-3 cm')
+          + seriesValue(hourlyData.soil_moisture_3_to_9cm, index, 'soil moisture 3-9 cm')
+        ) / 3),
+        conditionCode: Math.round(seriesValue(hourlyData.weather_code, index, 'hourly weather code')),
+      }));
+
+    if (hourly.length === 0) {
+      throw new WeatherServiceError('Weather provider returned no upcoming hourly forecast.');
+    }
+
+    const daily = dailyData.time.slice(0, 7).map((date, index) => {
+      const code = Math.round(seriesValue(dailyData.weather_code, index, 'daily weather code'));
+      return {
+        date,
+        dayName: index === 0
+          ? 'Today'
+          : new Intl.DateTimeFormat('en-IN', { weekday: 'short' }).format(new Date(`${date}T12:00:00`)),
+        tempMax: Math.round(seriesValue(dailyData.temperature_2m_max, index, 'daily maximum temperature')),
+        tempMin: Math.round(seriesValue(dailyData.temperature_2m_min, index, 'daily minimum temperature')),
+        precipitationProb: Math.round(seriesValue(dailyData.precipitation_probability_max, index, 'daily precipitation probability')),
+        precipitation: roundOneDecimal(seriesValue(dailyData.precipitation_sum, index, 'daily rainfall')),
+        sunrise: requiredString(dailyData.sunrise?.[index], 'daily sunrise'),
+        sunset: requiredString(dailyData.sunset?.[index], 'daily sunset'),
+        windSpeed: Math.round(seriesValue(dailyData.wind_speed_10m_max, index, 'daily maximum wind speed')),
+        evapotranspiration: roundOneDecimal(seriesValue(dailyData.et0_fao_evapotranspiration, index, 'daily evapotranspiration')),
+        condition: labels[code] || 'Unknown conditions',
+      };
+    });
+
+    const rainSoon = daily.slice(0, 2).some((day) => day.precipitationProb >= 60);
+    const currentCondition = labels[currentCode] || 'Unknown conditions';
+
+    return {
+      location: 'Selected location',
+      fetchedAt: new Date().toISOString(),
+      current: {
+        temp: Math.round(requiredNumber(current.temperature_2m, 'current temperature')),
+        humidity: Math.round(requiredNumber(current.relative_humidity_2m, 'current humidity')),
+        windSpeed: Math.round(requiredNumber(current.wind_speed_10m, 'current wind speed')),
+        rainfallMm: roundOneDecimal(requiredNumber(current.precipitation, 'current rainfall')),
+        precipitationProbability: Math.round(seriesValue(
+          hourlyData.precipitation_probability,
+          currentHourlyIndex,
+          'current precipitation probability'
+        )),
+        condition: currentCondition,
+        conditionCode: currentCode,
+        icon: rainSoon ? 'CloudRain' : 'Sun',
+      },
+      daily,
+      hourly,
+      farmingAdvice: rainSoon
+        ? {
+          en: 'Rain is likely soon. Avoid spraying, check drainage, and protect harvested produce.',
+          hi: 'जल्द बारिश की संभावना है। छिड़काव न करें, जल निकासी जांचें और कटी फसल को सुरक्षित रखें।',
+        }
+        : {
+          en: 'Weather is suitable for a field walk. Check soil moisture before irrigating.',
+          hi: 'खेत की जांच के लिए मौसम अनुकूल है। सिंचाई से पहले मिट्टी की नमी जांचें।',
+        },
+    };
+  } catch (error) {
+    if (error instanceof WeatherServiceError) throw error;
+    if (error instanceof Error && error.name === 'AbortError') {
+      throw new WeatherServiceError('Weather provider request timed out.');
+    }
+    if (error instanceof TypeError) {
+      throw new WeatherServiceError('Could not connect to the weather provider.');
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+export async function searchWeatherLocations(queryText: string): Promise<WeatherLocationCandidate[]> {
+  const query = queryText.trim();
+  if (query.length < 2 || query.length > 100) {
+    throw new WeatherServiceError('Enter a location with at least two characters.');
+  }
+
+  const params = new URLSearchParams({
+    name: query,
+    count: '5',
+    language: 'en',
+    format: 'json',
+    countryCode: 'IN',
+  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 7_000);
+
+  try {
+    const response = await fetch(`https://geocoding-api.open-meteo.com/v1/search?${params}`, {
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      throw new WeatherServiceError(`Location search returned HTTP ${response.status}.`);
+    }
+
+    let data: GeocodingResponse;
+    try {
+      data = await response.json() as GeocodingResponse;
+    } catch {
+      throw new WeatherServiceError('Location provider returned an invalid response.');
+    }
+    return (data.results || [])
+      .filter((result) => (
+        result.country_code === 'IN'
+        && typeof result.name === 'string'
+        && typeof result.latitude === 'number'
+        && typeof result.longitude === 'number'
+        && isValidCoordinates(result.latitude, result.longitude)
+      ))
+      .map((result) => ({
+        latitude: Number(result.latitude),
+        longitude: Number(result.longitude),
+        label: [result.name, result.admin2, result.admin1, result.country]
+          .filter((part, index, all): part is string => Boolean(part) && all.indexOf(part) === index)
+          .join(', '),
+      }));
+  } catch (error) {
+    if (error instanceof WeatherServiceError) throw error;
+    if (error instanceof Error && error.name === 'AbortError') {
+      throw new WeatherServiceError('Location search timed out. Please try again.');
+    }
+    if (error instanceof TypeError) {
+      throw new WeatherServiceError('Could not connect to the location provider.');
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function requiredNumber(value: number | undefined, field: string): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new WeatherServiceError(`Weather provider omitted ${field}.`);
+  }
+  return value;
+}
+
+function seriesValue(series: NumericSeries | undefined, index: number, field: string): number {
+  const value = series?.[index];
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new WeatherServiceError(`Weather provider omitted ${field}.`);
+  }
+  return value;
+}
+
+function requiredString(value: string | undefined, field: string): string {
+  if (typeof value !== 'string') {
+    throw new WeatherServiceError(`Weather provider omitted ${field}.`);
+  }
+  return value;
+}
+
+function roundOneDecimal(value: number): number {
+  return Number(value.toFixed(1));
+}
+
+function roundTwoDecimals(value: number): number {
+  return Number(value.toFixed(2));
 }

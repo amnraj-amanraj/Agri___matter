@@ -1,19 +1,34 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { fetchWeatherData } from '@/lib/weather';
+import { fetchWeatherData, isValidCoordinates, WeatherServiceError } from '@/lib/weather';
 
 export async function GET(request: NextRequest) {
-  const { searchParams } = new URL(request.url);
-  const lat = parseFloat(searchParams.get('lat') || '30.9010');
-  const lng = parseFloat(searchParams.get('lng') || '75.8573');
-  const location = searchParams.get('location');
+  const searchParams = request.nextUrl.searchParams;
+  const latitudeValue = searchParams.get('lat');
+  const longitudeValue = searchParams.get('lng');
+  const latitude = Number(latitudeValue);
+  const longitude = Number(longitudeValue);
+
+  if (!latitudeValue || !longitudeValue || !isValidCoordinates(latitude, longitude)) {
+    return NextResponse.json(
+      { success: false, error: 'A valid latitude and longitude are required.' },
+      { status: 400 }
+    );
+  }
 
   try {
-    const weather = await fetchWeatherData(lat, lng);
-    if (location?.trim()) weather.location = location.trim();
+    const weather = await fetchWeatherData(latitude, longitude);
     return NextResponse.json({ success: true, weather });
-  } catch (error: any) {
+  } catch (error) {
+    if (error instanceof WeatherServiceError) {
+      return NextResponse.json(
+        { success: false, error: error.message },
+        { status: 502 }
+      );
+    }
+
+    console.error('Weather API route failed:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to fetch weather forecast' },
+      { success: false, error: 'Weather data is temporarily unavailable.' },
       { status: 500 }
     );
   }

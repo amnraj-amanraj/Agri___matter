@@ -70,11 +70,13 @@ export interface WeatherAlert {
 
 export interface WeatherForecast {
   location: string;
+  fetchedAt: string;
   current: {
     temp: number;
     humidity: number;
     windSpeed: number;
-    precipitation: number;
+    rainfallMm: number;
+    precipitationProbability: number;
     condition: string;
     conditionCode: number;
     icon: string;
@@ -109,6 +111,21 @@ export interface WeatherForecast {
     hi: string;
   };
 }
+
+export interface WeatherLocation {
+  latitude: number;
+  longitude: number;
+  label: string;
+  source: 'gps' | 'manual' | 'profile';
+}
+
+export interface WeatherLocationCandidate {
+  latitude: number;
+  longitude: number;
+  label: string;
+}
+
+export type WeatherFreshness = 'live' | 'cached' | 'unavailable';
 
 export interface CropRecommendationResult {
   crop: Crop;
