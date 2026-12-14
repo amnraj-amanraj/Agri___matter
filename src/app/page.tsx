@@ -9,7 +9,6 @@ import { Card } from '@/components/ui/Card';
 import { Alert } from '@/components/ui/Alert';
 
 import { ProtectedLink } from '@/components/ProtectedLink';
-import { FAQSection } from '@/components/FAQSection';
 import { StateFarmExplorer } from '@/components/StateFarmExplorer';
 import { VoiceFeatureGuide } from '@/components/VoiceFeatureGuide';
 import { 
@@ -288,9 +287,6 @@ export default function LandingPage() {
       </section>
 
       <StateFarmExplorer language={language} />
-
-      <FAQSection initialLanguage={language} />
-
     </div>
   );
 }

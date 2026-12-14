@@ -8,7 +8,6 @@ export async function GET(request: NextRequest) {
       state: searchParams.get('state') || undefined,
       district: searchParams.get('district') || undefined,
       commodity: searchParams.get('commodity') || undefined,
-      limit: Math.min(Number(searchParams.get('limit') || 50), 100),
     });
     return NextResponse.json({ success: true, ...result });
   } catch (error) {

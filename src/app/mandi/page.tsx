@@ -39,7 +39,7 @@ export default function MandiPage() {
       setRecords(payload.records ?? []);
       setSource(payload.source);
       setFetchedAt(payload.fetchedAt || '');
-      setMessage(payload.warning || '');
+      setMessage(payload.records?.length ? payload.warning || '' : copy.noRates);
       setStatus('idle');
     } catch (error) {
       setRecords([]);
