@@ -13,6 +13,7 @@ service cloud.firestore {
           'fullName',
           'email',
           'mobileNumber',
+          'address',
           'preferredLanguage',
           'createdAt',
           'role',
@@ -30,9 +31,16 @@ service cloud.firestore {
         ]);
       }
 
+      function validOptionalAddress() {
+        return !('address' in request.resource.data)
+          || (request.resource.data.address is string
+            && request.resource.data.address.size() <= 200);
+      }
+
       allow read: if isOwner();
       allow create: if isOwner()
         && validProfileFields()
+        && validOptionalAddress()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.fullName is string
         && request.resource.data.fullName.size() >= 2
@@ -44,6 +52,7 @@ service cloud.firestore {
 
       allow update: if isOwner()
         && validProfileFields()
+        && validOptionalAddress()
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.email == resource.data.email
         && request.resource.data.role == resource.data.role
@@ -54,6 +63,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'fullName',
           'mobileNumber',
+          'address',
           'preferredLanguage',
           'state',
           'district',
@@ -62,6 +72,293 @@ service cloud.firestore {
         && request.resource.data.preferredLanguage in ['en', 'hi'];
 
       allow delete: if false;
+
+      match /preferences/weather {
+        function validWeatherPreference() {
+          return request.resource.data.keys().hasOnly(['location', 'updatedAt'])
+            && request.resource.data.keys().hasAll(['location', 'updatedAt'])
+            && request.resource.data.location is map
+            && request.resource.data.location.keys().hasOnly([
+              'latitude',
+              'longitude',
+              'label',
+              'source'
+            ])
+            && request.resource.data.location.keys().hasAll([
+              'latitude',
+              'longitude',
+              'label',
+              'source'
+            ])
+            && request.resource.data.location.latitude is number
+            && request.resource.data.location.latitude >= -90
+            && request.resource.data.location.latitude <= 90
+            && request.resource.data.location.longitude is number
+            && request.resource.data.location.longitude >= -180
+            && request.resource.data.location.longitude <= 180
+            && request.resource.data.location.label is string
+            && request.resource.data.location.label.size() <= 200
+            && request.resource.data.location.source in ['gps', 'manual', 'profile']
+            && request.resource.data.updatedAt == request.time;
+        }
+
+        allow read: if isOwner();
+        allow create, update: if isOwner() && validWeatherPreference();
+        allow delete: if false;
+      }
+
+      match /farms/{farmId} {
+        function validFarm() {
+          return farmId == 'current'
+            && request.resource.data.keys().hasOnly([
+              'id',
+              'user_id',
+              'land_size',
+              'land_unit',
+              'irrigation_type',
+              'latitude',
+              'longitude',
+              'soil_type',
+              'soil_ph',
+              'updatedAt'
+            ])
+            && request.resource.data.keys().hasAll(['id', 'user_id'])
+            && request.resource.data.id == 'current'
+            && request.resource.data.user_id == userId
+            && (!('land_size' in request.resource.data)
+              || (request.resource.data.land_size is number
+                && request.resource.data.land_size >= 0
+                && request.resource.data.land_size <= 1000000))
+            && (!('land_unit' in request.resource.data)
+              || request.resource.data.land_unit in ['acres', 'hectares'])
+            && (!('irrigation_type' in request.resource.data)
+              || request.resource.data.irrigation_type in [
+                'Rainfed',
+                'Borewell',
+                'Canal',
+                'Drip',
+                'Sprinkler'
+              ])
+            && (!('latitude' in request.resource.data)
+              || (request.resource.data.latitude is number
+                && request.resource.data.latitude >= -90
+                && request.resource.data.latitude <= 90))
+            && (!('longitude' in request.resource.data)
+              || (request.resource.data.longitude is number
+                && request.resource.data.longitude >= -180
+                && request.resource.data.longitude <= 180))
+            && (!('soil_type' in request.resource.data)
+              || request.resource.data.soil_type in [
+                'Clay',
+                'Loam',
+                'Sandy',
+                'Black',
+                'Red',
+                'Alluvial'
+              ])
+            && (!('soil_ph' in request.resource.data)
+              || (request.resource.data.soil_ph is number
+                && request.resource.data.soil_ph >= 0
+                && request.resource.data.soil_ph <= 14))
+            && (!('updatedAt' in request.resource.data)
+              || request.resource.data.updatedAt == request.time);
+        }
+
+        allow read: if isOwner();
+        allow create, update: if isOwner() && validFarm();
+        allow delete: if false;
+      }
+
+      match /crops/{cropId} {
+        function validCrop() {
+          return request.resource.data.keys().hasOnly([
+              'id',
+              'farm_id',
+              'crop_id',
+              'crop_name',
+              'crop_variety',
+              'crop_stage',
+              'sowing_date',
+              'expected_harvest_date',
+              'field_size',
+              'field_size_unit',
+              'status',
+              'isActive',
+              'updatedAt'
+            ])
+            && request.resource.data.keys().hasAll([
+              'id',
+              'farm_id',
+              'crop_stage',
+              'sowing_date'
+            ])
+            && request.resource.data.id == cropId
+            && request.resource.data.farm_id == 'current'
+            && request.resource.data.crop_stage in [
+              'Sowing',
+              'Vegetative',
+              'Flowering',
+              'Harvesting'
+            ]
+            && request.resource.data.sowing_date is string
+            && request.resource.data.sowing_date.size() == 10
+            && (('crop_name' in request.resource.data
+                && request.resource.data.crop_name is string
+                && request.resource.data.crop_name.size() > 0
+                && request.resource.data.crop_name.size() <= 100)
+              || ('crop_id' in request.resource.data
+                && request.resource.data.crop_id is string
+                && request.resource.data.crop_id.size() > 0
+                && request.resource.data.crop_id.size() <= 100))
+            && (!('crop_id' in request.resource.data)
+              || (request.resource.data.crop_id is string
+                && request.resource.data.crop_id.size() <= 100))
+            && (!('crop_name' in request.resource.data)
+              || (request.resource.data.crop_name is string
+                && request.resource.data.crop_name.size() <= 100))
+            && (!('crop_variety' in request.resource.data)
+              || (request.resource.data.crop_variety is string
+                && request.resource.data.crop_variety.size() <= 100))
+            && (!('expected_harvest_date' in request.resource.data)
+              || (request.resource.data.expected_harvest_date is string
+                && (request.resource.data.expected_harvest_date.size() == 0
+                  || request.resource.data.expected_harvest_date.size() == 10)))
+            && (!('field_size' in request.resource.data)
+              || (request.resource.data.field_size is number
+                && request.resource.data.field_size >= 0
+                && request.resource.data.field_size <= 1000000))
+            && (!('field_size_unit' in request.resource.data)
+              || request.resource.data.field_size_unit in ['acres', 'hectares'])
+            && (!('status' in request.resource.data)
+              || request.resource.data.status in [
+                'planned',
+                'growing',
+                'harvested',
+                'failed'
+              ])
+            && (!('isActive' in request.resource.data)
+              || request.resource.data.isActive is bool)
+            && (!('updatedAt' in request.resource.data)
+              || request.resource.data.updatedAt == request.time);
+        }
+
+        allow read: if isOwner();
+        allow create, update: if isOwner() && validCrop();
+        allow delete: if isOwner();
+      }
+
+      match /soilReports/{reportId} {
+        function validSoilReport() {
+          return request.resource.data.keys().hasOnly([
+              'farm_id',
+              'ph',
+              'nitrogen',
+              'phosphorus',
+              'potassium',
+              'report_date',
+              'createdAt'
+            ])
+            && request.resource.data.keys().hasAll([
+              'farm_id',
+              'ph',
+              'nitrogen',
+              'phosphorus',
+              'potassium',
+              'report_date',
+              'createdAt'
+            ])
+            && request.resource.data.farm_id == 'current'
+            && request.resource.data.ph is number
+            && request.resource.data.ph >= 0
+            && request.resource.data.ph <= 14
+            && request.resource.data.nitrogen is number
+            && request.resource.data.nitrogen >= 0
+            && request.resource.data.nitrogen <= 10000000
+            && request.resource.data.phosphorus is number
+            && request.resource.data.phosphorus >= 0
+            && request.resource.data.phosphorus <= 10000000
+            && request.resource.data.potassium is number
+            && request.resource.data.potassium >= 0
+            && request.resource.data.potassium <= 10000000
+            && request.resource.data.report_date is string
+            && request.resource.data.report_date.size() == 10
+            && request.resource.data.createdAt == request.time;
+        }
+
+        allow read: if isOwner();
+        allow create: if isOwner() && validSoilReport();
+        allow update, delete: if false;
+      }
+
+      match /activities/{activityId} {
+        function validActivity() {
+          return request.resource.data.keys().hasOnly([
+              'category',
+              'title',
+              'detail',
+              'createdAt'
+            ])
+            && request.resource.data.keys().hasAll([
+              'category',
+              'title',
+              'createdAt'
+            ])
+            && request.resource.data.category in [
+              'farm',
+              'crop',
+              'soil',
+              'crop-check',
+              'task'
+            ]
+            && request.resource.data.title is string
+            && request.resource.data.title.size() > 0
+            && request.resource.data.title.size() <= 200
+            && (!('detail' in request.resource.data)
+              || (request.resource.data.detail is string
+                && request.resource.data.detail.size() <= 1000))
+            && request.resource.data.createdAt == request.time;
+        }
+
+        allow read: if isOwner();
+        allow create: if isOwner() && validActivity();
+        allow update, delete: if false;
+      }
+
+      match /diseaseChecks/{checkId} {
+        function validDiseaseCheck() {
+          return request.resource.data.keys().hasOnly([
+              'cropName',
+              'symptoms',
+              'nextStep',
+              'createdAt'
+            ])
+            && request.resource.data.keys().hasAll([
+              'cropName',
+              'symptoms',
+              'nextStep',
+              'createdAt'
+            ])
+            && request.resource.data.cropName is string
+            && request.resource.data.cropName.size() > 0
+            && request.resource.data.cropName.size() <= 100
+            && request.resource.data.symptoms is list
+            && request.resource.data.symptoms.size() <= 20
+            && request.resource.data.symptoms.hasOnly([
+              'Yellowing leaves',
+              'Spots or lesions',
+              'Leaf curl / twisting',
+              'Wilting / drooping',
+              'Visible insects'
+            ])
+            && request.resource.data.nextStep is string
+            && request.resource.data.nextStep.size() <= 2000
+            && request.resource.data.createdAt == request.time;
+        }
+
+        allow read: if isOwner();
+        allow create: if isOwner() && validDiseaseCheck();
+        allow update, delete: if false;
+      }
     }
   }
 }

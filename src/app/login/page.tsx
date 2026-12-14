@@ -72,9 +72,9 @@ export default function LoginPage({ searchParams }: { searchParams?: { next?: st
   };
 
   return (
-    <div className="max-w-md mx-auto py-10 space-y-6">
-      <div className="text-center space-y-2">
-        <div className="w-16 h-16 rounded-2xl bg-white p-1 border border-emerald-300 mx-auto shadow-md flex items-center justify-center overflow-hidden">
+    <div className="mx-auto flex min-h-[62vh] max-w-md flex-col justify-center space-y-6 py-8 sm:py-12">
+      <div className="space-y-3 text-center">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-emerald-200 bg-white p-1 shadow-lg shadow-emerald-900/10">
           <Image
             src="/agrimatter-logo.jpg"
             alt="AgriMatter Logo"
@@ -83,15 +83,15 @@ export default function LoginPage({ searchParams }: { searchParams?: { next?: st
             className="h-full w-full object-contain"
           />
         </div>
-        <h1 className="text-2xl font-black text-agri-green-900">
+        <h1 className="text-3xl font-black tracking-tight text-agri-green-900">
           {language === 'hi' ? 'किसान खाता लॉग इन' : 'Farmer Login'}
         </h1>
-        <p className="text-xs text-gray-600 font-semibold">
+        <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
           {language === 'hi' ? 'ईमेल और पासवर्ड से लॉग इन करें' : 'Sign in with your email and password'}
         </p>
       </div>
 
-      <Card className="shadow-lg border-emerald-200">
+      <Card className="rounded-3xl border-emerald-100 bg-white shadow-xl shadow-emerald-950/5 dark:border-slate-700">
         {!firebaseConfigured && (
           <Alert type="error" className="mb-4">
             Add the Firebase web-app settings from the README to enable account sign-in.
@@ -110,7 +110,7 @@ export default function LoginPage({ searchParams }: { searchParams?: { next?: st
 
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
-            <label htmlFor="login-email" className="block text-xs font-extrabold text-agri-green-900 mb-1">
+            <label htmlFor="login-email" className="mb-1.5 block text-sm font-bold text-agri-green-900 dark:text-emerald-200">
               {language === 'hi' ? 'ईमेल पता' : 'Email address'}
             </label>
             <div className="relative">
@@ -123,13 +123,13 @@ export default function LoginPage({ searchParams }: { searchParams?: { next?: st
                 required
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-agri-green-600 text-sm font-bold"
+                className="w-full py-3 pl-10 pr-4 text-sm font-semibold shadow-sm focus:border-agri-green-600 focus:ring-2 focus:ring-agri-green-200"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="login-password" className="block text-xs font-extrabold text-agri-green-900 mb-1">
+            <label htmlFor="login-password" className="mb-1.5 block text-sm font-bold text-agri-green-900 dark:text-emerald-200">
               {language === 'hi' ? 'पासवर्ड' : 'Password'}
             </label>
             <div className="relative">
@@ -142,13 +142,13 @@ export default function LoginPage({ searchParams }: { searchParams?: { next?: st
                 required
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                className="w-full pl-10 pr-12 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-agri-green-600 text-sm font-bold"
+                className="w-full py-3 pl-10 pr-12 text-sm font-semibold shadow-sm focus:border-agri-green-600 focus:ring-2 focus:ring-agri-green-200"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((visible) => !visible)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-gray-500 hover:text-agri-green-800"
+                className="absolute right-2.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-emerald-50 hover:text-agri-green-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-agri-green-600 dark:hover:bg-slate-800"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -160,7 +160,7 @@ export default function LoginPage({ searchParams }: { searchParams?: { next?: st
               type="button"
               onClick={handlePasswordReset}
               disabled={loading}
-              className="text-xs font-bold text-agri-green-800 hover:underline disabled:opacity-50"
+              className="min-h-11 rounded-lg px-2 text-sm font-bold text-agri-green-800 hover:underline disabled:opacity-50 dark:text-emerald-300"
             >
               Forgot password?
             </button>
@@ -172,10 +172,10 @@ export default function LoginPage({ searchParams }: { searchParams?: { next?: st
           </Button>
         </form>
 
-        <div className="mt-6 pt-4 border-t border-gray-100 text-center">
-          <p className="text-xs text-gray-600">
+        <div className="mt-6 border-t border-slate-100 pt-5 text-center dark:border-slate-800">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
             {language === 'hi' ? 'नया खाता बनाना चाहते हैं?' : "Don't have an account?"}{' '}
-            <Link href="/signup" className="font-extrabold text-agri-green-800 hover:underline">
+            <Link href="/signup" className="rounded-sm font-extrabold text-agri-green-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-agri-green-600 dark:text-emerald-300">
               {t.nav.signup}
             </Link>
           </p>

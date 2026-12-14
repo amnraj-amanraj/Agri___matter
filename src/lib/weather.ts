@@ -178,8 +178,37 @@ export async function fetchWeatherData(latitude: number, longitude: number): Pro
       };
     });
 
-    const rainSoon = daily.slice(0, 2).some((day) => day.precipitationProb >= 60);
+    const forecastWindow = daily.slice(0, 3);
+    const rainSoon = forecastWindow.some((day) => day.precipitationProb >= 60);
+    const heavyRainForecast = forecastWindow.some((day) => day.precipitation >= 20);
+    const highTemperatureForecast = forecastWindow.some((day) => day.tempMax >= 35);
+    const lowTemperatureForecast = forecastWindow.some((day) => day.tempMin <= 5);
     const currentCondition = labels[currentCode] || 'Unknown conditions';
+    const adviceEn: string[] = [];
+    const adviceHi: string[] = [];
+
+    if (heavyRainForecast) {
+      adviceEn.push('Rainfall may be heavy in the coming days; consider checking field drainage.');
+      adviceHi.push('आने वाले दिनों में तेज बारिश हो सकती है; खेत की जल निकासी जांचने पर विचार करें।');
+    }
+    if (highTemperatureForecast) {
+      adviceEn.push('High temperatures are forecast; monitor soil moisture and crop stress.');
+      adviceHi.push('अधिक तापमान का अनुमान है; मिट्टी की नमी और फसल पर असर देखते रहें।');
+    }
+    if (lowTemperatureForecast) {
+      adviceEn.push('Low temperatures are forecast; monitor sensitive crops and local advisories.');
+      adviceHi.push('कम तापमान का अनुमान है; संवेदनशील फसलों और स्थानीय सलाह पर ध्यान दें।');
+    }
+    if (adviceEn.length === 0 && rainSoon) {
+      adviceEn.push('Rain is possible soon; review the local forecast before spraying or field work.');
+      adviceHi.push('जल्द बारिश संभव है; छिड़काव या खेत के काम से पहले स्थानीय पूर्वानुमान देखें।');
+    }
+    if (adviceEn.length === 0) {
+      adviceEn.push('No major weather trigger was detected in this forecast; check local conditions and soil moisture before irrigation.');
+      adviceHi.push('इस पूर्वानुमान में कोई प्रमुख मौसम संकेत नहीं मिला; सिंचाई से पहले स्थानीय स्थिति और मिट्टी की नमी जांचें।');
+    }
+    adviceEn.push('These are general weather prompts, not crop-specific guarantees.');
+    adviceHi.push('ये सामान्य मौसम संकेत हैं, फसल-विशिष्ट गारंटी नहीं।');
 
     return {
       location: 'Selected location',
@@ -200,15 +229,10 @@ export async function fetchWeatherData(latitude: number, longitude: number): Pro
       },
       daily,
       hourly,
-      farmingAdvice: rainSoon
-        ? {
-          en: 'Rain is likely soon. Avoid spraying, check drainage, and protect harvested produce.',
-          hi: 'जल्द बारिश की संभावना है। छिड़काव न करें, जल निकासी जांचें और कटी फसल को सुरक्षित रखें।',
-        }
-        : {
-          en: 'Weather is suitable for a field walk. Check soil moisture before irrigating.',
-          hi: 'खेत की जांच के लिए मौसम अनुकूल है। सिंचाई से पहले मिट्टी की नमी जांचें।',
-        },
+      farmingAdvice: {
+        en: adviceEn.join(' '),
+        hi: adviceHi.join(' '),
+      },
     };
   } catch (error) {
     if (error instanceof WeatherServiceError) throw error;

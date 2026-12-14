@@ -19,8 +19,11 @@ export const BottomNav: React.FC = () => {
   ];
 
   return (
-    <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur border-t border-emerald-200 shadow-lg px-2 py-1">
-      <div className="flex justify-around items-center">
+    <nav
+      aria-label="Mobile navigation"
+      className="fixed inset-x-0 bottom-0 z-50 border-t border-slate-200/80 bg-white/95 px-2 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(15,23,42,0.06)] backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/95 lg:hidden"
+    >
+      <div className="mx-auto flex max-w-lg items-center justify-around">
         {items.map((item) => {
           const Icon = item.icon;
           const isActive = pathname === item.href;
@@ -28,20 +31,21 @@ export const BottomNav: React.FC = () => {
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center justify-center py-1 px-2 rounded-xl transition-all ${
+              aria-current={isActive ? 'page' : undefined}
+              className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-agri-green-600 ${
                 isActive
-                  ? 'text-agri-green-800 font-extrabold scale-105'
-                  : 'text-gray-500 font-semibold hover:text-agri-green-700'
+                  ? 'font-bold text-agri-green-800 dark:text-emerald-300'
+                  : 'font-medium text-slate-500 hover:text-agri-green-700 dark:text-slate-400 dark:hover:text-emerald-300'
               }`}
             >
-              <div className={`p-1 rounded-lg ${isActive ? 'bg-agri-green-100' : ''}`}>
-                <Icon className="w-5 h-5" />
-              </div>
-              <span className="text-[10px] mt-0.5 tracking-tight">{item.label}</span>
+              <span className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${isActive ? 'bg-emerald-100 dark:bg-emerald-950' : ''}`}>
+                <Icon className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <span className="max-w-full truncate text-[10px] tracking-tight">{item.label}</span>
             </Link>
           );
         })}
       </div>
-    </div>
+    </nav>
   );
 };

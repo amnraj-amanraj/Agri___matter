@@ -3,23 +3,63 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+  }
+
   body {
-    @apply bg-emerald-50/40 text-gray-900 font-sans antialiased min-h-screen flex flex-col selection:bg-agri-green-200;
+    @apply min-h-screen bg-[#f7faf6] font-sans text-slate-800 antialiased selection:bg-agri-green-200;
     background-image:
-      radial-gradient(circle at top left, rgba(16, 185, 129, 0.14), transparent 32%),
-      radial-gradient(circle at bottom right, rgba(251, 191, 36, 0.12), transparent 24%);
+      radial-gradient(circle at 8% 0%, rgba(16, 185, 129, 0.1), transparent 28rem),
+      radial-gradient(circle at 100% 44%, rgba(234, 179, 8, 0.06), transparent 24rem);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: pretty;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-agri-green-600 ring-offset-2 ring-offset-white;
+  }
+
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    @apply min-h-11 rounded-xl border border-slate-300 bg-white text-slate-800 transition-colors;
+  }
+
+  textarea {
+    @apply min-h-28;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    @apply text-slate-400;
+  }
+
+  html.dark {
+    color-scheme: dark;
   }
 
   html.dark body {
     @apply bg-slate-950 text-slate-100 selection:bg-emerald-900;
+    background-image:
+      radial-gradient(circle at 8% 0%, rgba(16, 185, 129, 0.08), transparent 28rem),
+      radial-gradient(circle at 100% 44%, rgba(234, 179, 8, 0.035), transparent 24rem);
   }
 
-  html.dark .bg-white {
+  html.dark .bg-white,
+  html.dark .bg-white\/90 {
     @apply bg-slate-900;
   }
 
   html.dark .bg-gray-50,
-  html.dark .bg-gray-50\/70 {
+  html.dark .bg-gray-50\/70,
+  html.dark .bg-gray-50\/60 {
     @apply bg-slate-800;
   }
 
@@ -54,10 +94,14 @@
     @apply border-slate-700;
   }
 
-  html.dark input,
+  html.dark :focus-visible {
+    @apply ring-emerald-400 ring-offset-slate-950;
+  }
+
+  html.dark input:not([type='checkbox']):not([type='radio']):not([type='range']),
   html.dark select,
   html.dark textarea {
-    @apply bg-slate-900 text-slate-100 border-slate-700;
+    @apply border-slate-700 bg-slate-900 text-slate-100;
   }
 
   html.dark input::placeholder,
@@ -66,14 +110,14 @@
   }
 }
 
-/* Touch friendly custom scrollbars */
+/* Touch-friendly custom scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #f1f1f1;
+  background: #edf2ed;
 }
 
 ::-webkit-scrollbar-thumb {
@@ -153,11 +197,16 @@ html.dark ::-webkit-scrollbar-thumb {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .team-credit-card,
-  .team-credit-card:hover .team-avatar,
-  .team-orbit,
-  .team-showcase::before,
-  .team-signal-dot {
-    animation: none;
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
   }
 }

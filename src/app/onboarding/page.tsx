@@ -8,6 +8,7 @@ import { getDistrictsForState, INDIAN_STATES } from '@/data/indiaLocations';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Sprout, MapPin, Droplets, Layers, Calendar, CheckCircle2, ArrowRight } from 'lucide-react';
+import { Farm, FarmerCrop, LandUnit } from '@/types';
 
 export default function OnboardingPage() {
   const { t, language, setLanguage } = useLanguage();
@@ -20,33 +21,46 @@ export default function OnboardingPage() {
 
   // Form State
   const [lang, setLang] = useState<'en' | 'hi'>(language);
-  const [state, setState] = useState(user?.state || 'Punjab');
-  const [district, setDistrict] = useState(user?.district || 'Ludhiana');
-  const [village, setVillage] = useState(user?.village || 'Samrala');
+  const [state, setState] = useState(user?.state || '');
+  const [district, setDistrict] = useState(user?.district || '');
+  const [village, setVillage] = useState(user?.village || '');
   
-  const [landSize, setLandSize] = useState(farm?.land_size || 2.5);
-  const [irrigation, setIrrigation] = useState(farm?.irrigation_type || 'Borewell');
-  const [soilType, setSoilType] = useState(farm?.soil_type || 'Loam');
+  const [landSize, setLandSize] = useState(farm?.land_size?.toString() || '');
+  const [landUnit, setLandUnit] = useState<LandUnit>(farm?.land_unit || 'acres');
+  const [irrigation, setIrrigation] = useState<Farm['irrigation_type'] | ''>(farm?.irrigation_type || '');
+  const [soilType, setSoilType] = useState<Farm['soil_type'] | ''>(farm?.soil_type || '');
   
-  const [cropName, setCropName] = useState(activeCrop?.crop_name || 'Wheat');
-  const [cropStage, setCropStage] = useState(activeCrop?.crop_stage || 'Vegetative');
+  const [cropName, setCropName] = useState(activeCrop?.crop_name || '');
+  const [cropStage, setCropStage] = useState<FarmerCrop['crop_stage']>(activeCrop?.crop_stage || 'Sowing');
   const districts = getDistrictsForState(state);
 
   const handleFinish = async () => {
+    const parsedLandSize = Number(landSize);
+    if (!Number.isFinite(parsedLandSize) || parsedLandSize <= 0 || !irrigation || !soilType || !cropName) {
+      setSaveError('Enter your land size, irrigation, soil type, and crop before continuing.');
+      return;
+    }
+
     setSaving(true);
     setSaveError(null);
     try {
       setLanguage(lang);
       await updateProfile({ language: lang, state, district, village });
-      updateFarm({ land_size: Number(landSize), irrigation_type: irrigation as any, soil_type: soilType as any });
-      setActiveCrop({
-        id: 'farmer-crop-1',
-        farm_id: farm?.id || 'demo-farm-id',
-        crop_id: 'crop-2',
-        crop_stage: cropStage as any,
-        sowing_date: new Date().toISOString().slice(0, 10),
-        crop_name: cropName
+      await updateFarm({
+        land_size: parsedLandSize,
+        land_unit: landUnit,
+        irrigation_type: irrigation as NonNullable<Farm['irrigation_type']>,
+        soil_type: soilType as NonNullable<Farm['soil_type']>,
       });
+      await setActiveCrop({
+        id: activeCrop?.id || createRecordId(),
+        farm_id: farm?.id || 'current',
+        crop_id: 'crop-2',
+        crop_stage: cropStage,
+        sowing_date: new Date().toISOString().slice(0, 10),
+        crop_name: cropName,
+        status: cropStage === 'Harvesting' ? 'harvested' : cropStage === 'Sowing' ? 'planned' : 'growing',
+      }, activeCrop ? 'update' : 'add');
       router.push('/dashboard');
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'Could not save your profile. Please try again.');
@@ -178,23 +192,33 @@ export default function OnboardingPage() {
             </h3>
 
             <div>
-              <label className="block text-xs font-extrabold text-agri-green-900 mb-1">Land Size (in Acres)</label>
+              <label className="block text-xs font-extrabold text-agri-green-900 mb-1">Land Size ({landUnit})</label>
               <input
                 type="number"
                 step="0.5"
+                min="0.1"
                 value={landSize}
-                onChange={(e) => setLandSize(parseFloat(e.target.value) || 1)}
+                onChange={(e) => setLandSize(e.target.value)}
                 className="w-full p-3 rounded-xl border border-gray-300 font-bold text-sm"
               />
+            </div>
+
+            <div>
+              <label className="block text-xs font-extrabold text-agri-green-900 mb-1">Land Unit</label>
+              <select value={landUnit} onChange={(e) => setLandUnit(e.target.value as LandUnit)} className="w-full p-3 rounded-xl border border-gray-300 font-bold text-sm bg-white">
+                <option value="acres">Acres</option>
+                <option value="hectares">Hectares</option>
+              </select>
             </div>
 
             <div>
               <label className="block text-xs font-extrabold text-agri-green-900 mb-1">Irrigation Source</label>
               <select
                 value={irrigation}
-                onChange={(e) => setIrrigation(e.target.value as any)}
+                onChange={(e) => setIrrigation(e.target.value as Farm['irrigation_type'])}
                 className="w-full p-3 rounded-xl border border-gray-300 font-bold text-sm bg-white"
               >
+                <option value="" disabled>Select irrigation source</option>
                 <option value="Borewell">Borewell (ट्यूबवेल)</option>
                 <option value="Rainfed">Rainfed (वर्षा आधारित)</option>
                 <option value="Canal">Canal (नहर)</option>
@@ -207,9 +231,10 @@ export default function OnboardingPage() {
               <label className="block text-xs font-extrabold text-agri-green-900 mb-1">Soil Texture / Type</label>
               <select
                 value={soilType}
-                onChange={(e) => setSoilType(e.target.value as any)}
+                onChange={(e) => setSoilType(e.target.value as Farm['soil_type'])}
                 className="w-full p-3 rounded-xl border border-gray-300 font-bold text-sm bg-white"
               >
+                <option value="" disabled>Select soil type</option>
                 <option value="Loam">Loam (दोमट मिट्टी)</option>
                 <option value="Clay">Clay (चिकनी मिट्टी)</option>
                 <option value="Sandy">Sandy (बलुई मिट्टी)</option>
@@ -244,6 +269,7 @@ export default function OnboardingPage() {
                 onChange={(e) => setCropName(e.target.value)}
                 className="w-full p-3 rounded-xl border border-gray-300 font-bold text-sm bg-white"
               >
+                <option value="" disabled>Select crop</option>
                 <option value="Wheat">Wheat (गेहूँ)</option>
                 <option value="Rice">Rice / Paddy (धान)</option>
                 <option value="Maize">Maize (मक्का)</option>
@@ -285,4 +311,10 @@ export default function OnboardingPage() {
 
     </div>
   );
+}
+
+function createRecordId(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }

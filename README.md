@@ -7,13 +7,14 @@ The active application is built with the Next.js App Router in `src/app`. Older 
 ## Features
 
 - **English and Hindi:** Switch languages from the application interface.
-- **Weather advisories:** View local conditions and forecasts with practical field guidance.
+- **Weather advisories:** View live Open-Meteo conditions and a seven-day forecast, choose GPS or searched locations, and save the preferred location to the signed-in farmer's Firestore account.
 - **Crop advisor:** Compare crop suitability using soil, irrigation, and season selections.
 - **Soil health:** Review soil pH and NPK guidance.
 - **Fertilizer guide:** Browse recommendations by crop growth stage, with safety guidance.
 - **Crop doctor:** Explore crop issue and disease information.
+- **Farmer dashboard:** Manage owner-only farm and soil details, create/edit/delete crop records, and review recent activity and symptom checks.
 - **Mandi prices:** Search official Agmarknet records by state, district, and commodity. Results include market, variety, date, and min/modal/max prices. Requests are paginated and cached; empty results are clearly identified rather than replaced with sample prices.
-- **Accounts and profiles:** Firebase Authentication handles email/password accounts; farmer profile documents are stored in Firestore. Farm and crop settings remain in browser storage.
+- **Accounts and farm records:** Firebase Authentication handles sign-in; each farmer's profile, farm details, crops, soil reports, activities, and crop-health checks are stored in owner-scoped Firestore paths.
 - **Agriculture explorer:** Browse state-level agriculture information.
 - **AI assistant:** Ask farming questions using the text and voice interface. AI integration requires server-side configuration.
 
@@ -34,7 +35,7 @@ npm ci
 
 ### Configure environment variables
 
-Create a `.env.local` file in the repository root when configuring Firebase, live Mandi prices, or the optional AI integration:
+Copy `.env.example` to `.env.local` in the repository root, then fill in the values for Firebase, live Mandi prices, or the optional AI integration:
 
 ```env
 NEXT_PUBLIC_FIREBASE_API_KEY=your_firebase_web_api_key
@@ -44,11 +45,12 @@ NEXT_PUBLIC_FIREBASE_APP_ID=your_firebase_web_app_id
 DATA_GOV_API_KEY=your_data_gov_in_api_key
 DATA_GOV_MANDI_RESOURCE_ID=your_agmarknet_resource_id
 GEMINI_API_KEY=your_gemini_api_key
+GEMINI_MODEL=gemini-3.6-flash
 ```
 
 The Firebase values above are the public web-app configuration from Firebase Console → Project settings → Your apps. They are required to enable email/password sign-in and Firestore profile storage. Do not put Firebase service-account credentials in client environment variables.
 
-`DATA_GOV_API_KEY` and `DATA_GOV_MANDI_RESOURCE_ID` are required for live Mandi prices. `GEMINI_API_KEY` is optional and is used by the AI integration. Keep `.env.local` uncommitted. The Mandi and Gemini credentials are private server-side values and must not use the `NEXT_PUBLIC_` prefix; Firebase web-app settings are public client configuration, not service-account credentials.
+`DATA_GOV_API_KEY` and `DATA_GOV_MANDI_RESOURCE_ID` are required for live Mandi prices. `GEMINI_API_KEY` is optional and is used by the AI integration. `GEMINI_MODEL` optionally selects the model and defaults to `gemini-3.6-flash`. Keep `.env.local` uncommitted. The Mandi and Gemini credentials are private server-side values and must not use the `NEXT_PUBLIC_` prefix; Firebase web-app settings are public client configuration, not service-account credentials.
 
 If the Mandi credentials are not configured, the API reports a configuration error and the interface does not show invented prices.
 
@@ -56,7 +58,7 @@ If the Mandi credentials are not configured, the API reports a configuration err
 
 1. In Firebase Console, enable the **Email/Password** sign-in provider and create a Cloud Firestore database.
 2. Register or reuse the Firebase web app for this project and set the four `NEXT_PUBLIC_FIREBASE_*` values above in `.env.local`.
-3. Add the Firebase project's CLI alias with `firebase use --add`, then deploy the included profile rules:
+3. Add the Firebase project's CLI alias with `firebase use --add`, then deploy the included profile and farmer-data rules:
 
    ```bash
    firebase deploy --only firestore:rules
@@ -64,7 +66,18 @@ If the Mandi credentials are not configured, the API reports a configuration err
 
 4. Restart the Next.js server after changing `.env.local`.
 
-The app writes profiles to `users/{uid}`. Firestore rules restrict each profile to its owner and prevent changes to `uid`, `email`, `createdAt`, and `role`. The Admin route additionally requires a trusted Firebase Authentication custom claim (`admin: true`); never grant that claim from client code or a user-editable profile field. Account sessions persist through Firebase Authentication. Farm and active-crop settings are still stored locally per signed-in UID, not in Firestore.
+The app writes profile data to `users/{uid}` and farmer records to these per-user subcollections:
+
+| Firestore path | Data |
+| --- | --- |
+| `users/{uid}/farms/current` | Land size and unit, soil type and optional pH, irrigation type |
+| `users/{uid}/crops/{cropId}` | Crop name/variety, sowing and expected harvest dates, field size, stage, and status |
+| `users/{uid}/soilReports/{reportId}` | Farmer-entered pH and NPK values from a soil test |
+| `users/{uid}/activities/{activityId}` | Farm, crop, soil, task, and crop-check activity history |
+| `users/{uid}/diseaseChecks/{checkId}` | Farmer-reported crop symptoms and safe next-step guidance |
+| `users/{uid}/preferences/weather` | Preferred weather coordinates and location label |
+
+Firestore rules allow authenticated owners to access only records beneath their own UID. Profile rules prevent users from changing their UID, email, creation time, or role. The Admin route additionally requires a trusted Firebase Authentication custom claim (`admin: true`); never grant that claim from client code or a user-editable profile field. Existing farm and crop preferences saved in this browser are copied into Firestore on sign-in only when the matching Firestore records are absent. The dashboard subscribes to farmer records so its lists and totals update when data changes.
 
 ### Start the development server
 

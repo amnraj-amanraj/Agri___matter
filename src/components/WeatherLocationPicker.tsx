@@ -25,6 +25,8 @@ interface WeatherLocationPickerProps {
   searching: boolean;
   candidates: WeatherLocationCandidate[];
   error: string | null;
+  locationSaveStatus?: 'idle' | 'saving' | 'saved' | 'error';
+  locationSaveError?: string | null;
   profileLocation: string;
   onSelectLocation: (candidate: WeatherLocationCandidate, source: WeatherLocation['source']) => void;
   onRequestCurrentLocation: () => Promise<void>;
@@ -41,6 +43,8 @@ export function WeatherLocationPicker({
   searching,
   candidates,
   error,
+  locationSaveStatus = 'idle',
+  locationSaveError = null,
   profileLocation,
   onSelectLocation,
   onRequestCurrentLocation,
@@ -119,6 +123,22 @@ export function WeatherLocationPicker({
           )}
         </div>
       </div>
+
+      {location && locationSaveStatus === 'saving' && (
+        <p role="status" className="text-xs font-semibold text-slate-600">
+          Saving your preferred location to your Firebase account…
+        </p>
+      )}
+      {location && locationSaveStatus === 'saved' && (
+        <p role="status" className="text-xs font-semibold text-emerald-800">
+          Your preferred weather location is saved to your Firebase account.
+        </p>
+      )}
+      {locationSaveError && (
+        <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {locationSaveError}
+        </p>
+      )}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[auto_1fr]">
         <Button

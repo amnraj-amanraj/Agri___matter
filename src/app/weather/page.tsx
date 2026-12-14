@@ -36,6 +36,8 @@ export default function WeatherPage() {
         searching={weatherState.searching}
         candidates={weatherState.locationCandidates}
         error={weatherState.error}
+        locationSaveStatus={weatherState.locationSaveStatus}
+        locationSaveError={weatherState.locationSaveError}
         profileLocation={profileLocation}
         onSelectLocation={weatherState.selectLocation}
         onRequestCurrentLocation={weatherState.requestCurrentLocation}

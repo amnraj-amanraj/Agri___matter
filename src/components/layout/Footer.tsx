@@ -18,9 +18,9 @@ export const Footer: React.FC = () => {
   ];
 
   return (
-    <footer className="bg-agri-brown-900 text-white border-t-4 border-agri-green-600 pt-10 pb-20 lg:pb-10">
+    <footer className="border-t border-emerald-800 bg-[#0d3b2e] pt-10 pb-[calc(6rem+env(safe-area-inset-bottom))] text-white lg:pb-10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
+        <div className="mb-8 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
           
           {/* Col 1 - Logo & Tagline */}
           <div className="space-y-3">
@@ -46,21 +46,21 @@ export const Footer: React.FC = () => {
 
           {/* Col 2 */}
           <div>
-            <h4 className="text-sm font-bold text-amber-300 uppercase tracking-wider mb-3">Quick Services</h4>
-            <ul className="space-y-2 text-xs text-amber-100">
-              <li><Link href="/weather" className="hover:text-white transition">Weather & Irrigation Advisories</Link></li>
-              <li><Link href="/mandi" className="hover:text-white transition">Official Mandi Prices</Link></li>
-              <li><Link href="/crop-advisor" className="hover:text-white transition">Crop Suitability Calculator</Link></li>
-              <li><Link href="/soil-health" className="hover:text-white transition">Soil pH & NPK Analysis</Link></li>
-              <li><Link href="/fertilizer-guide" className="hover:text-white transition">Stage-Wise Fertilizer Guide</Link></li>
-              <li><Link href="/ai-assistant" className="hover:text-white transition">Kisan AI Assistant</Link></li>
+            <h4 className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-emerald-200">Quick Services</h4>
+            <ul className="space-y-2.5 text-sm text-emerald-50/90">
+              <li><Link href="/weather" className="rounded-sm transition-colors hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300">Weather & Irrigation Advisories</Link></li>
+              <li><Link href="/mandi" className="rounded-sm transition-colors hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300">Official Mandi Prices</Link></li>
+              <li><Link href="/crop-advisor" className="rounded-sm transition-colors hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300">Crop Suitability Calculator</Link></li>
+              <li><Link href="/soil-health" className="rounded-sm transition-colors hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300">Soil pH & NPK Analysis</Link></li>
+              <li><Link href="/fertilizer-guide" className="rounded-sm transition-colors hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300">Stage-Wise Fertilizer Guide</Link></li>
+              <li><Link href="/ai-assistant" className="rounded-sm transition-colors hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300">Kisan AI Assistant</Link></li>
             </ul>
           </div>
 
           {/* Col 3 */}
           <div>
-            <h4 className="text-sm font-bold text-amber-300 uppercase tracking-wider mb-3">Kisan Helpline</h4>
-            <div className="space-y-2 text-xs text-amber-100">
+            <h4 className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-emerald-200">Kisan Helpline</h4>
+            <div className="space-y-3 text-sm text-emerald-50/90">
               <div className="flex items-center space-x-2">
                 <PhoneCall className="w-4 h-4 text-emerald-400" />
                 <span>Kisan Call Center: 1800-180-1551</span>
@@ -77,9 +77,9 @@ export const Footer: React.FC = () => {
           </div>
 
           {/* Col 4 - Safety Disclaimer */}
-          <div className="bg-agri-brown-800/80 p-4 rounded-xl border border-amber-500/20">
-            <h4 className="text-xs font-bold text-amber-400 uppercase tracking-wider mb-2">Safety Disclaimer</h4>
-            <p className="text-[11px] text-amber-100/90 leading-relaxed italic">
+          <div className="rounded-2xl border border-emerald-700 bg-white/[0.06] p-4">
+            <h4 className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-amber-200">Safety Disclaimer</h4>
+            <p className="text-xs leading-relaxed text-emerald-50/90">
               {t.common.fertilizerDisclaimer}
             </p>
           </div>
@@ -87,25 +87,25 @@ export const Footer: React.FC = () => {
         </div>
 
         {/* Team Credits */}
-        <section className="team-showcase mb-8 rounded-2xl border border-emerald-400/20 bg-black/10 p-5 sm:p-6 overflow-hidden relative">
+        <section className="team-showcase relative mb-8 overflow-hidden rounded-2xl border border-emerald-500/20 bg-white/[0.04] p-4 sm:p-5">
           <div className="absolute -right-16 -top-20 w-48 h-48 rounded-full border border-amber-300/10 team-orbit" />
           <div className="relative flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
             <div>
-              <div className="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-amber-300 mb-2">
+              <div className="mb-2 inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-amber-200">
                 <span className="team-signal-dot" />
                 <Sparkles className="w-3.5 h-3.5" />
                 Built with purpose
               </div>
-              <h3 className="text-xl sm:text-2xl font-black text-white">Meet the AgriMatter Team</h3>
-              <p className="text-xs text-amber-100/70 mt-1">The people bringing smarter farming support to life.</p>
+              <h3 className="text-lg font-black text-white sm:text-xl">Meet the AgriMatter Team</h3>
+              <p className="mt-1 text-xs text-emerald-50/70">The people bringing smarter farming support to life.</p>
             </div>
             <Users className="hidden sm:block w-8 h-8 text-emerald-300/60" />
           </div>
-          <div className="relative grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="relative grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {teamMembers.map((member, index) => (
               <div
                 key={member.name}
-                className="team-credit-card group flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.06] p-3 hover:bg-white/[0.12] transition-colors"
+                className="team-credit-card group flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-2.5 transition-colors hover:bg-white/[0.1]"
                 style={{ '--team-delay': `${index * 120}ms` } as React.CSSProperties}
               >
                 <div className={`team-avatar flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${member.tone} text-xs font-black text-white shadow-lg`}>
@@ -120,12 +120,10 @@ export const Footer: React.FC = () => {
           </div>
         </section>
 
-        <div className="border-t border-amber-900/60 pt-6 flex flex-col sm:flex-row justify-between items-center text-xs text-amber-200/60">
+        <div className="flex flex-col items-start justify-between gap-3 border-t border-emerald-800 pt-5 text-xs text-emerald-100/70 sm:flex-row sm:items-center">
           <p>© {new Date().getFullYear()} AgriMatter Decision Support System. Smarter Farming. Brighter Tomorrow.</p>
-          <div className="flex space-x-4 mt-2 sm:mt-0">
-            <Link href="/terms" className="hover:underline">Terms</Link>
-            <Link href="/privacy" className="hover:underline">Privacy</Link>
-            <Link href="/admin" className="hover:underline">Admin Portal</Link>
+          <div className="flex flex-wrap gap-4">
+            <Link href="/admin" className="hover:text-white hover:underline">Admin Portal</Link>
           </div>
         </div>
       </div>

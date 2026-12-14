@@ -6,15 +6,17 @@ import { CalendarDays, CheckCircle2, CloudSun, Droplets, Leaf, Mic, ShieldAlert 
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { Card } from '@/components/ui/Card';
+import { recordFarmerActivity } from '@/lib/farmer-data';
 
 type Task = { id: string; title: string; detail: string; icon: typeof Droplets; href: string };
 
 export default function FarmPlanPage() {
-  const { activeCrop } = useAuth();
+  const { activeCrop, user } = useAuth();
   const { language } = useLanguage();
   const isHindi = language === 'hi';
   const storageKey = `agrimatter-plan-${new Date().toISOString().slice(0, 10)}`;
   const [complete, setComplete] = useState<string[]>([]);
+  const [activityError, setActivityError] = useState<string | null>(null);
 
   const tasks = useMemo<Task[]>(() => {
     const crop = activeCrop?.crop_name || (isHindi ? 'आपकी फसल' : 'your crop');
@@ -39,12 +41,24 @@ export default function FarmPlanPage() {
     try { setComplete(JSON.parse(localStorage.getItem(storageKey) || '[]')); } catch { setComplete([]); }
   }, [storageKey]);
 
-  function toggle(id: string) {
-    setComplete((current) => {
-      const next = current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
-      localStorage.setItem(storageKey, JSON.stringify(next));
-      return next;
-    });
+  async function toggle(id: string, title: string, detail: string) {
+    const completed = !complete.includes(id);
+    const next = completed ? [...complete, id] : complete.filter((item) => item !== id);
+    setComplete(next);
+    localStorage.setItem(storageKey, JSON.stringify(next));
+    setActivityError(null);
+
+    if (user?.uid) {
+      try {
+        await recordFarmerActivity(user.uid, {
+          category: 'task',
+          title: `${completed ? 'Completed' : 'Reopened'}: ${title}`,
+          detail,
+        });
+      } catch (error) {
+        setActivityError(error instanceof Error ? error.message : 'Could not save this activity.');
+      }
+    }
   }
 
   return (
@@ -64,6 +78,7 @@ export default function FarmPlanPage() {
         <ShieldAlert className="w-5 h-5 text-amber-700 shrink-0" />
         <p className="text-xs font-semibold text-amber-950">{isHindi ? 'खाद, कीटनाशक या रोग के लिए अंतिम निर्णय स्थानीय कृषि अधिकारी, लेबल निर्देश और मिट्टी जांच के साथ लें।' : 'Confirm fertilizer, pesticide, and disease decisions with local extension guidance, label directions, and soil-test results.'}</p>
       </Card>
+      {activityError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-800">{activityError}</p>}
 
       <section className="space-y-3" aria-label="Today’s farm tasks">
         {tasks.map((task) => {
@@ -71,7 +86,7 @@ export default function FarmPlanPage() {
           const Icon = task.icon;
           return (
             <Card key={task.id} className={`flex gap-4 items-center transition ${done ? 'border-emerald-300 bg-emerald-50/60' : 'border-slate-200'}`}>
-              <button type="button" onClick={() => toggle(task.id)} aria-label={`Mark ${task.title} complete`} className={`shrink-0 w-9 h-9 rounded-full border-2 flex items-center justify-center ${done ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300 text-slate-400'}`}>
+              <button type="button" onClick={() => { void toggle(task.id, task.title, task.detail); }} aria-label={`Mark ${task.title} ${done ? 'not complete' : 'complete'}`} aria-pressed={done} className={`shrink-0 w-9 h-9 rounded-full border-2 flex items-center justify-center ${done ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300 text-slate-400'}`}>
                 <CheckCircle2 className="w-5 h-5" />
               </button>
               <Icon className="w-6 h-6 text-indigo-700 shrink-0" />

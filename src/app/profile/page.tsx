@@ -12,9 +12,12 @@ export default function ProfilePage() {
   const { t, language, setLanguage } = useLanguage();
   const { user, farm, activeCrop, logout, updateProfile, updateFarm } = useAuth();
 
-  const [fullName, setFullName] = useState(user?.full_name || 'Ramesh Kumar');
-  const [phone, setPhone] = useState(user?.phone || '9876543210');
-  const [village, setVillage] = useState(user?.village || 'Samrala');
+  const [fullName, setFullName] = useState(user?.full_name || '');
+  const [phone, setPhone] = useState(user?.phone || '');
+  const [address, setAddress] = useState(user?.address || '');
+  const [state, setState] = useState(user?.state || '');
+  const [district, setDistrict] = useState(user?.district || '');
+  const [village, setVillage] = useState(user?.village || '');
   const [isSaved, setIsSaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
@@ -33,7 +36,7 @@ export default function ProfilePage() {
     setIsSaving(true);
     setStatusError(null);
     try {
-      await updateProfile({ full_name: fullName, phone, village });
+      await updateProfile({ full_name: fullName, phone, address, state, district, village });
       setIsSaved(true);
       setTimeout(() => setIsSaved(false), 3000);
     } catch (error) {
@@ -146,6 +149,43 @@ export default function ProfilePage() {
             />
           </div>
 
+          <div>
+            <label htmlFor="profile-address" className="block text-xs font-extrabold text-agri-green-900 mb-1">Address</label>
+            <input
+              id="profile-address"
+              type="text"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              className="w-full p-3 rounded-xl border border-gray-300 font-bold text-sm"
+              maxLength={200}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="profile-district" className="block text-xs font-extrabold text-agri-green-900 mb-1">District</label>
+              <input
+                id="profile-district"
+                type="text"
+                value={district}
+                onChange={(e) => setDistrict(e.target.value)}
+                className="w-full p-3 rounded-xl border border-gray-300 font-bold text-sm"
+                maxLength={80}
+              />
+            </div>
+            <div>
+              <label htmlFor="profile-state" className="block text-xs font-extrabold text-agri-green-900 mb-1">State</label>
+              <input
+                id="profile-state"
+                type="text"
+                value={state}
+                onChange={(e) => setState(e.target.value)}
+                className="w-full p-3 rounded-xl border border-gray-300 font-bold text-sm"
+                maxLength={80}
+              />
+            </div>
+          </div>
+
           <Button type="submit" size="md" disabled={isSaving}>
             <span>{isSaving ? 'Saving…' : t.common.save}</span>
           </Button>
@@ -159,22 +199,26 @@ export default function ProfilePage() {
           <span>Registered Farm Parameters</span>
         </h3>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+        <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3 lg:grid-cols-5">
           <div className="p-3 bg-white rounded-xl border border-emerald-100">
             <span className="text-gray-500 block text-[10px] font-semibold">{t.common.landSize}</span>
-            <span className="text-sm font-black text-agri-green-900">{farm?.land_size || 2.5} Acres</span>
+            <span className="text-sm font-black text-agri-green-900">{farm?.land_size != null ? `${farm.land_size} ${farm.land_unit || 'acres'}` : '—'}</span>
           </div>
           <div className="p-3 bg-white rounded-xl border border-emerald-100">
             <span className="text-gray-500 block text-[10px] font-semibold">{t.common.irrigation}</span>
-            <span className="text-sm font-black text-agri-green-900">{farm?.irrigation_type || 'Borewell'}</span>
+            <span className="text-sm font-black text-agri-green-900">{farm?.irrigation_type || '—'}</span>
           </div>
           <div className="p-3 bg-white rounded-xl border border-emerald-100">
             <span className="text-gray-500 block text-[10px] font-semibold">{t.common.soilType}</span>
-            <span className="text-sm font-black text-agri-green-900">{farm?.soil_type || 'Loam'}</span>
+            <span className="text-sm font-black text-agri-green-900">{farm?.soil_type || '—'}</span>
+          </div>
+          <div className="p-3 bg-white rounded-xl border border-emerald-100">
+            <span className="text-gray-500 block text-[10px] font-semibold">Soil pH</span>
+            <span className="text-sm font-black text-agri-green-900">{farm?.soil_ph ?? '—'}</span>
           </div>
           <div className="p-3 bg-white rounded-xl border border-emerald-100">
             <span className="text-gray-500 block text-[10px] font-semibold">{t.common.currentCrop}</span>
-            <span className="text-sm font-black text-agri-green-900">{activeCrop?.crop_name || 'Wheat'}</span>
+            <span className="text-sm font-black text-agri-green-900">{activeCrop?.crop_name || '—'}</span>
           </div>
         </div>
       </Card>

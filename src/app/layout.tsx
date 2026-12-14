@@ -32,9 +32,19 @@ export default function RootLayout({
           <LanguageProvider>
             <AuthProvider>
               <LanguageWelcomeModal />
+              <a
+                href="#main-content"
+                className="sr-only z-[60] rounded-xl bg-white px-4 py-3 font-bold text-agri-green-900 shadow-lg focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+              >
+                Skip to main content
+              </a>
               <Navbar />
               <AuthGate />
-              <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-12">
+              <main
+                id="main-content"
+                tabIndex={-1}
+                className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-8 lg:pb-12 xl:px-8"
+              >
                 <AuthRouteGuard>{children}</AuthRouteGuard>
               </main>
               <Footer />

@@ -65,20 +65,20 @@ export default function SignupPage() {
   };
 
   return (
-    <div className="max-w-md mx-auto py-10 space-y-6">
-      <div className="text-center space-y-2">
-        <div className="w-12 h-12 rounded-2xl bg-agri-green-700 mx-auto flex items-center justify-center text-white shadow-md">
-          <Sprout className="w-7 h-7" aria-hidden="true" />
+    <div className="mx-auto flex min-h-[62vh] max-w-md flex-col justify-center space-y-6 py-8 sm:py-12">
+      <div className="space-y-3 text-center">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-agri-green-600 to-agri-green-800 text-white shadow-lg shadow-emerald-900/15">
+          <Sprout className="h-7 w-7" aria-hidden="true" />
         </div>
-        <h1 className="text-2xl font-black text-agri-green-900">
+        <h1 className="text-3xl font-black tracking-tight text-agri-green-900">
           {language === 'hi' ? 'नया किसान खाता बनाएं' : 'Create your farmer account'}
         </h1>
-        <p className="text-xs text-gray-600 font-semibold">
+        <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
           {language === 'hi' ? 'अपना नाम, ईमेल और मोबाइल नंबर दर्ज करें' : 'Register with your name, email, and mobile number'}
         </p>
       </div>
 
-      <Card className="shadow-lg border-emerald-200">
+      <Card className="rounded-3xl border-emerald-100 bg-white shadow-xl shadow-emerald-950/5 dark:border-slate-700">
         {!firebaseConfigured && (
           <Alert type="error" className="mb-4">
             Add the Firebase web-app settings from the README to enable account registration.
@@ -92,7 +92,7 @@ export default function SignupPage() {
 
         <form onSubmit={handleSignup} className="space-y-4">
           <div>
-            <label htmlFor="signup-full-name" className="block text-xs font-extrabold text-agri-green-900 mb-1">
+            <label htmlFor="signup-full-name" className="mb-1.5 block text-sm font-bold text-agri-green-900 dark:text-emerald-200">
               Full name
             </label>
             <div className="relative">
@@ -106,13 +106,13 @@ export default function SignupPage() {
                 required
                 value={fullName}
                 onChange={(event) => setFullName(event.target.value)}
-                className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-agri-green-600 text-sm font-bold"
+                className="w-full py-3 pl-10 pr-4 text-sm font-semibold shadow-sm focus:border-agri-green-600 focus:ring-2 focus:ring-agri-green-200"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="signup-email" className="block text-xs font-extrabold text-agri-green-900 mb-1">
+            <label htmlFor="signup-email" className="mb-1.5 block text-sm font-bold text-agri-green-900 dark:text-emerald-200">
               Email address
             </label>
             <div className="relative">
@@ -125,13 +125,13 @@ export default function SignupPage() {
                 required
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-agri-green-600 text-sm font-bold"
+                className="w-full py-3 pl-10 pr-4 text-sm font-semibold shadow-sm focus:border-agri-green-600 focus:ring-2 focus:ring-agri-green-200"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="signup-mobile" className="block text-xs font-extrabold text-agri-green-900 mb-1">
+            <label htmlFor="signup-mobile" className="mb-1.5 block text-sm font-bold text-agri-green-900 dark:text-emerald-200">
               Mobile number (+91)
             </label>
             <div className="relative">
@@ -147,13 +147,13 @@ export default function SignupPage() {
                 required
                 value={mobileNumber}
                 onChange={(event) => setMobileNumber(event.target.value.replace(/\D/g, '').slice(0, 10))}
-                className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-agri-green-600 text-sm font-bold"
+                className="w-full py-3 pl-10 pr-4 text-sm font-semibold shadow-sm focus:border-agri-green-600 focus:ring-2 focus:ring-agri-green-200"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="signup-password" className="block text-xs font-extrabold text-agri-green-900 mb-1">
+            <label htmlFor="signup-password" className="mb-1.5 block text-sm font-bold text-agri-green-900 dark:text-emerald-200">
               Password
             </label>
             <div className="relative">
@@ -167,13 +167,13 @@ export default function SignupPage() {
                 required
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                className="w-full pl-10 pr-12 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-agri-green-600 text-sm font-bold"
+                className="w-full py-3 pl-10 pr-12 text-sm font-semibold shadow-sm focus:border-agri-green-600 focus:ring-2 focus:ring-agri-green-200"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((visible) => !visible)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-gray-500 hover:text-agri-green-800"
+                className="absolute right-2.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-emerald-50 hover:text-agri-green-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-agri-green-600 dark:hover:bg-slate-800"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -181,7 +181,7 @@ export default function SignupPage() {
           </div>
 
           <div>
-            <label htmlFor="signup-confirm-password" className="block text-xs font-extrabold text-agri-green-900 mb-1">
+            <label htmlFor="signup-confirm-password" className="mb-1.5 block text-sm font-bold text-agri-green-900 dark:text-emerald-200">
               Confirm password
             </label>
             <div className="relative">
@@ -195,13 +195,13 @@ export default function SignupPage() {
                 required
                 value={confirmPassword}
                 onChange={(event) => setConfirmPassword(event.target.value)}
-                className="w-full pl-10 pr-12 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-agri-green-600 text-sm font-bold"
+                className="w-full py-3 pl-10 pr-12 text-sm font-semibold shadow-sm focus:border-agri-green-600 focus:ring-2 focus:ring-agri-green-200"
               />
               <button
                 type="button"
                 onClick={() => setShowConfirmPassword((visible) => !visible)}
                 aria-label={showConfirmPassword ? 'Hide confirmation password' : 'Show confirmation password'}
-                className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-gray-500 hover:text-agri-green-800"
+                className="absolute right-2.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-emerald-50 hover:text-agri-green-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-agri-green-600 dark:hover:bg-slate-800"
               >
                 {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -213,10 +213,10 @@ export default function SignupPage() {
           </Button>
         </form>
 
-        <div className="mt-6 pt-4 border-t border-gray-100 text-center">
-          <p className="text-xs text-gray-600">
+        <div className="mt-6 border-t border-slate-100 pt-5 text-center dark:border-slate-800">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
             {language === 'hi' ? 'पहले से खाता है?' : 'Already registered?'}{' '}
-            <Link href="/login" className="font-extrabold text-agri-green-800 hover:underline">
+            <Link href="/login" className="rounded-sm font-extrabold text-agri-green-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-agri-green-600 dark:text-emerald-300">
               {t.nav.login}
             </Link>
           </p>

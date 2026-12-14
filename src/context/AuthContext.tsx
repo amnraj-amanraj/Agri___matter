@@ -12,16 +12,18 @@ import {
   type User as FirebaseUser,
 } from 'firebase/auth';
 import {
+  collection,
   doc,
   getDoc,
+  getDocs,
   serverTimestamp,
   setDoc,
   updateDoc,
   type DocumentData,
 } from 'firebase/firestore';
 import { UserProfile, Farm, FarmerCrop, Language } from '@/types';
-import { MOCK_FARM, MOCK_FARMER_CROP } from '@/lib/mock-data';
 import { firebaseAuth, firebaseConfigured, firestore } from '@/lib/firebase';
+import { deleteFarmerCrop, saveFarmerCrop, saveFarmerFarm } from '@/lib/farmer-data';
 
 type AuthResult = { success: boolean; message: string };
 type ProfileUpdate = Pick<
@@ -30,6 +32,7 @@ type ProfileUpdate = Pick<
   | 'fullName'
   | 'phone'
   | 'mobileNumber'
+  | 'address'
   | 'language'
   | 'preferredLanguage'
   | 'state'
@@ -59,8 +62,9 @@ interface AuthContextType {
   sendPasswordResetEmail: (email: string) => Promise<AuthResult>;
   logout: () => Promise<void>;
   updateProfile: (profile: ProfileUpdate) => Promise<void>;
-  updateFarm: (farm: Partial<Farm>) => void;
-  setActiveCrop: (crop: FarmerCrop) => void;
+  updateFarm: (farm: Partial<Farm>) => Promise<void>;
+  setActiveCrop: (crop: FarmerCrop, action?: 'add' | 'update', makeActive?: boolean) => Promise<void>;
+  deleteCrop: (cropId: string, cropName?: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -121,6 +125,7 @@ function toUserProfile(authUser: FirebaseUser, data: DocumentData): UserProfile 
     full_name: fullName,
     mobileNumber,
     phone: mobileNumber,
+    address: typeof data.address === 'string' ? data.address : '',
     preferredLanguage,
     language: preferredLanguage,
     state: typeof data.state === 'string' ? data.state : '',
@@ -138,6 +143,86 @@ function getFarmStorageKey(uid: string): string {
 
 function getCropStorageKey(uid: string): string {
   return `agrimatter_crop_${uid}`;
+}
+
+function readLegacyRecord(key: string): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(key) || 'null');
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? value as Record<string, unknown>
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function removeLegacyRecord(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch (error) {
+    console.warn('Could not remove migrated local farm data:', error);
+  }
+}
+
+function getMissingFarmFields(
+  existing: Record<string, unknown>,
+  legacy: Record<string, unknown>
+): Record<string, unknown> {
+  const farmFields = [
+    'land_size',
+    'land_unit',
+    'irrigation_type',
+    'latitude',
+    'longitude',
+    'soil_type',
+    'soil_ph',
+  ];
+
+  return farmFields.reduce<Record<string, unknown>>((missing, field) => {
+    const currentValue = existing[field];
+    const legacyValue = legacy[field];
+    const currentIsEmpty = currentValue === undefined
+      || currentValue === null
+      || (typeof currentValue === 'string' && currentValue.trim() === '');
+    const legacyHasValue = legacyValue !== undefined
+      && legacyValue !== null
+      && !(typeof legacyValue === 'string' && legacyValue.trim() === '');
+
+    if (currentIsEmpty && legacyHasValue) missing[field] = legacyValue;
+    return missing;
+  }, {});
+}
+
+function isCropRecord(value: Record<string, unknown>): boolean {
+  const hasCropName = typeof value.crop_name === 'string' && value.crop_name.trim().length > 0;
+  const hasCropId = typeof value.crop_id === 'string' && value.crop_id.trim().length > 0;
+  return (hasCropName || hasCropId)
+    && typeof value.sowing_date === 'string'
+    && value.sowing_date.trim().length > 0;
+}
+
+function hasSameCropRecord(
+  existing: DocumentData,
+  legacy: Record<string, unknown>
+): boolean {
+  const existingCrop = typeof existing.crop_name === 'string'
+    ? existing.crop_name.trim().toLocaleLowerCase()
+    : '';
+  const legacyCrop = typeof legacy.crop_name === 'string'
+    ? legacy.crop_name.trim().toLocaleLowerCase()
+    : '';
+  const existingCropId = typeof existing.crop_id === 'string' ? existing.crop_id : '';
+  const legacyCropId = typeof legacy.crop_id === 'string' ? legacy.crop_id : '';
+
+  return existing.sowing_date === legacy.sowing_date
+    && Boolean((existingCrop && legacyCrop && existingCrop === legacyCrop)
+      || (existingCropId && legacyCropId && existingCropId === legacyCropId));
+}
+
+function createRecordId(): string {
+  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `crop-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -195,16 +280,80 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
           const farmKey = getFarmStorageKey(nextFirebaseUser.uid);
           const cropKey = getCropStorageKey(nextFirebaseUser.uid);
-          try {
-            const storedFarm = localStorage.getItem(farmKey);
-            const storedCrop = localStorage.getItem(cropKey);
-            setFarm(storedFarm ? { ...MOCK_FARM, ...JSON.parse(storedFarm), user_id: nextFirebaseUser.uid } : { ...MOCK_FARM, user_id: nextFirebaseUser.uid });
-            setActiveCropState(storedCrop ? JSON.parse(storedCrop) : { ...MOCK_FARMER_CROP, farm_id: `farm-${nextFirebaseUser.uid}` });
-          } catch {
-            setFarm({ ...MOCK_FARM, user_id: nextFirebaseUser.uid });
-            setActiveCropState({ ...MOCK_FARMER_CROP, farm_id: `farm-${nextFirebaseUser.uid}` });
-          }
-          setAuthReady(true);
+          void Promise.all([
+            getDoc(doc(db, 'users', nextFirebaseUser.uid, 'farms', 'current')),
+            getDocs(collection(db, 'users', nextFirebaseUser.uid, 'crops')),
+          ]).then(async ([farmSnapshot, cropSnapshot]) => {
+            if (!active || currentGeneration !== generation) return;
+
+            const farmRef = doc(db, 'users', nextFirebaseUser.uid, 'farms', 'current');
+            const legacyFarm = readLegacyRecord(farmKey);
+            let farmData: Record<string, unknown> = farmSnapshot.exists()
+              ? farmSnapshot.data()
+              : {};
+            if (legacyFarm) {
+              const missingFarmFields = getMissingFarmFields(farmData, legacyFarm);
+              if (Object.keys(missingFarmFields).length > 0) {
+                await setDoc(farmRef, {
+                  ...missingFarmFields,
+                  id: 'current',
+                  user_id: nextFirebaseUser.uid,
+                }, { merge: true });
+                farmData = { ...farmData, ...missingFarmFields };
+              }
+            }
+            removeLegacyRecord(farmKey);
+
+            let cropData: Record<string, unknown> | null = null;
+            let cropId = '';
+            const legacyCrop = readLegacyRecord(cropKey);
+            const existingLegacyCrop = legacyCrop
+              ? cropSnapshot.docs.find((item) => item.id === legacyCrop.id && isCropRecord(item.data()))
+                || cropSnapshot.docs.find((item) => hasSameCropRecord(item.data(), legacyCrop))
+              : undefined;
+            const activeCropSnapshot = cropSnapshot.docs.find((item) => item.data().isActive === true && isCropRecord(item.data()))
+              || cropSnapshot.docs.find((item) => isCropRecord(item.data()));
+            if (activeCropSnapshot) {
+              cropData = activeCropSnapshot.data();
+              cropId = activeCropSnapshot.id;
+            }
+            if (legacyCrop && isCropRecord(legacyCrop) && !existingLegacyCrop) {
+              const proposedId = typeof legacyCrop.id === 'string' && !legacyCrop.id.includes('/')
+                ? legacyCrop.id
+                : createRecordId();
+              cropId = cropSnapshot.docs.some((item) => item.id === proposedId)
+                ? createRecordId()
+                : proposedId;
+              const shouldBeActive = !activeCropSnapshot;
+              cropData = { ...legacyCrop, id: cropId, farm_id: 'current', isActive: shouldBeActive };
+              await setDoc(doc(db, 'users', nextFirebaseUser.uid, 'crops', cropId), cropData);
+            }
+            if (!legacyCrop || isCropRecord(legacyCrop)) {
+              removeLegacyRecord(cropKey);
+            } else {
+              console.warn('Legacy crop data has an unsupported format and was kept on this device.');
+            }
+
+            if (!cropData && existingLegacyCrop && isCropRecord(existingLegacyCrop.data())) {
+              cropData = existingLegacyCrop.data();
+              cropId = existingLegacyCrop.id;
+            }
+
+            if (!active || currentGeneration !== generation) return;
+            setFarm(Object.keys(farmData).length > 0
+              ? { ...farmData, id: 'current', user_id: nextFirebaseUser.uid } as Farm
+              : null);
+            setActiveCropState(cropData
+              ? { ...cropData, id: cropId, farm_id: 'current' } as FarmerCrop
+              : null);
+            setAuthReady(true);
+          }).catch((error: unknown) => {
+            if (!active || currentGeneration !== generation) return;
+            console.error('Could not load farm and crop preferences from Firestore:', error);
+            setFarm(null);
+            setActiveCropState(null);
+            setAuthReady(true);
+          });
         }).catch((error: unknown) => {
           if (!active || currentGeneration !== generation) return;
           setUser(null);
@@ -256,8 +405,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await setDoc(doc(firestore, 'users', credential.user.uid), profile);
       setUser(toUserProfile(credential.user, { ...profile, createdAt: new Date() }));
       setFirebaseUser(credential.user);
-      setFarm({ ...MOCK_FARM, user_id: credential.user.uid });
-      setActiveCropState({ ...MOCK_FARMER_CROP, farm_id: `farm-${credential.user.uid}` });
+      setFarm(null);
+      setActiveCropState(null);
       setAuthError(null);
       setAuthReady(true);
       return { success: true, message: 'Your account has been created.' };
@@ -336,6 +485,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const preferredLanguage = changes.preferredLanguage ?? changes.language;
     if (fullName !== undefined) updates.fullName = fullName.trim();
     if (mobileNumber !== undefined) updates.mobileNumber = mobileNumber.replace(/\D/g, '');
+    if (changes.address !== undefined) updates.address = changes.address.trim();
     if (preferredLanguage !== undefined) updates.preferredLanguage = preferredLanguage;
     if (changes.state !== undefined) updates.state = changes.state;
     if (changes.district !== undefined) updates.district = changes.district;
@@ -368,19 +518,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [firebaseUser, user]);
 
-  const updateFarm = useCallback((changes: Partial<Farm>) => {
+  const updateFarm = useCallback(async (changes: Partial<Farm>) => {
     if (!firebaseUser) throw new Error('You must be signed in to update farm details.');
-    if (!farm) throw new Error('Farm details are not loaded yet. Please try again.');
-    const updated = { ...farm, ...changes, user_id: firebaseUser.uid };
-    localStorage.setItem(getFarmStorageKey(firebaseUser.uid), JSON.stringify(updated));
+    const updated = { ...farm, ...changes, id: 'current', user_id: firebaseUser.uid };
+    await saveFarmerFarm(firebaseUser.uid, changes, {
+      category: changes.soil_type ? 'soil' : 'farm',
+      title: changes.soil_type ? 'Soil information updated' : 'Farm information updated',
+    });
     setFarm(updated);
   }, [farm, firebaseUser]);
 
-  const setActiveCrop = useCallback((crop: FarmerCrop) => {
+  const setActiveCrop = useCallback(async (
+    crop: FarmerCrop,
+    action: 'add' | 'update' = 'update',
+    makeActive = true
+  ) => {
     if (!firebaseUser) throw new Error('You must be signed in to update the active crop.');
-    const updated = { ...crop, farm_id: `farm-${firebaseUser.uid}` };
-    setActiveCropState(updated);
-    localStorage.setItem(getCropStorageKey(firebaseUser.uid), JSON.stringify(updated));
+    const updated = { ...crop, farm_id: 'current' };
+    await saveFarmerCrop(firebaseUser.uid, updated, {
+      category: 'crop',
+      title: `${action === 'add' ? 'Added' : 'Updated'} crop: ${updated.crop_name || 'Crop'}`,
+    }, makeActive);
+    if (makeActive || activeCrop?.id === updated.id) setActiveCropState(updated);
+  }, [activeCrop, firebaseUser]);
+
+  const deleteCrop = useCallback(async (cropId: string, cropName?: string) => {
+    if (!firebaseUser) throw new Error('You must be signed in to delete a crop.');
+    await deleteFarmerCrop(firebaseUser.uid, cropId, {
+      category: 'crop',
+      title: `Deleted crop: ${cropName || 'Crop'}`,
+    });
+    setActiveCropState((currentCrop) => currentCrop?.id === cropId ? null : currentCrop);
   }, [firebaseUser]);
 
   return (
@@ -403,6 +571,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       updateProfile,
       updateFarm,
       setActiveCrop,
+      deleteCrop,
     }}>
       {children}
     </AuthContext.Provider>

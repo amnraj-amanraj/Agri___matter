@@ -1,4 +1,6 @@
 export type Language = 'en' | 'hi';
+export type LandUnit = 'acres' | 'hectares';
+export type CropStatus = 'planned' | 'growing' | 'harvested' | 'failed';
 
 export interface UserProfile {
   id: string;
@@ -8,6 +10,7 @@ export interface UserProfile {
   full_name: string;
   phone?: string;
   mobileNumber?: string;
+  address?: string;
   preferredLanguage?: Language;
   language: Language;
   state: string;
@@ -21,11 +24,13 @@ export interface UserProfile {
 export interface Farm {
   id: string;
   user_id: string;
-  land_size: number; // in acres
-  irrigation_type: 'Rainfed' | 'Borewell' | 'Canal' | 'Drip' | 'Sprinkler';
-  latitude: number;
-  longitude: number;
-  soil_type: 'Clay' | 'Loam' | 'Sandy' | 'Black' | 'Red' | 'Alluvial';
+  land_size?: number;
+  land_unit?: LandUnit;
+  irrigation_type?: 'Rainfed' | 'Borewell' | 'Canal' | 'Drip' | 'Sprinkler';
+  latitude?: number;
+  longitude?: number;
+  soil_type?: 'Clay' | 'Loam' | 'Sandy' | 'Black' | 'Red' | 'Alluvial';
+  soil_ph?: number;
 }
 
 export interface Crop {
@@ -45,6 +50,11 @@ export interface FarmerCrop {
   crop_stage: 'Sowing' | 'Vegetative' | 'Flowering' | 'Harvesting';
   sowing_date: string;
   crop_name?: string;
+  crop_variety?: string;
+  expected_harvest_date?: string;
+  field_size?: number;
+  field_size_unit?: LandUnit;
+  status?: CropStatus;
 }
 
 export interface SoilReport {

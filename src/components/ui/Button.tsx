@@ -17,20 +17,20 @@ export const Button: React.FC<ButtonProps> = ({
   disabled,
   ...props
 }) => {
-  const baseStyle = "inline-flex items-center justify-center font-bold rounded-xl transition-all duration-200 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none disabled:active:scale-100 shadow-sm hover:-translate-y-0.5";
+  const baseStyle = "inline-flex items-center justify-center rounded-xl font-bold shadow-sm transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:transform-none disabled:opacity-55 motion-reduce:transform-none motion-reduce:transition-none";
 
   const variantStyles = {
-    primary: "bg-gradient-to-r from-agri-green-700 to-emerald-600 hover:from-agri-green-800 hover:to-emerald-700 text-white focus:ring-agri-green-600 shadow-lg shadow-emerald-200/60",
-    secondary: "bg-gradient-to-r from-agri-brown-700 to-stone-700 hover:from-agri-brown-800 hover:to-stone-800 text-white focus:ring-agri-brown-600",
-    outline: "border-2 border-agri-green-700 text-agri-green-800 hover:bg-agri-green-50 focus:ring-agri-green-600 bg-white/90 backdrop-blur-sm",
-    amber: "bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-500 hover:to-yellow-500 text-black focus:ring-amber-500 shadow-lg shadow-amber-200/60",
-    danger: "bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 text-white focus:ring-red-500"
+    primary: "bg-agri-green-700 text-white hover:bg-agri-green-800 focus-visible:ring-agri-green-600 shadow-emerald-900/10",
+    secondary: "bg-agri-brown-700 text-white hover:bg-agri-brown-800 focus-visible:ring-agri-brown-600",
+    outline: "border border-agri-green-700 bg-white text-agri-green-800 hover:bg-agri-green-50 focus-visible:ring-agri-green-600 dark:bg-slate-900 dark:text-emerald-300",
+    amber: "bg-amber-400 text-slate-950 hover:bg-amber-500 focus-visible:ring-amber-500 shadow-amber-900/10",
+    danger: "bg-red-700 text-white hover:bg-red-800 focus-visible:ring-red-600"
   };
 
   const sizeStyles = {
-    sm: "px-3 py-1.5 text-xs font-semibold",
-    md: "px-4 py-2.5 text-sm font-bold min-h-[44px]", // farmer friendly touch target
-    lg: "px-6 py-3.5 text-base font-bold min-h-[52px]" // extra large mobile button
+    sm: "min-h-10 px-3 py-2 text-xs font-semibold",
+    md: "min-h-11 px-4 py-2.5 text-sm font-bold",
+    lg: "min-h-[52px] px-6 py-3.5 text-base font-bold"
   };
 
   const widthStyle = fullWidth ? "w-full" : "";

@@ -1,23 +1,39 @@
 'use client';
 
-import React, { useState } from 'react';
-import Link from 'next/link';
+import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
-import { usePathname } from 'next/navigation';
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  Bot,
+  CalendarDays,
+  ChevronDown,
+  CloudSun,
+  FlaskConical,
+  Leaf,
+  Menu,
+  Moon,
+  ShieldAlert,
+  Sprout,
+  Store,
+  Stethoscope,
+  Sun,
+  User,
+  X,
+} from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { useAuth } from '@/context/AuthContext';
 import { LanguageToggle } from '@/components/LanguageToggle';
 import { ProtectedLink } from '@/components/ProtectedLink';
 import { useTheme } from '@/context/ThemeContext';
-import { Sprout, Menu, X, CloudSun, Leaf, FlaskConical, Bot, User, ShieldAlert, Moon, Sun, CalendarDays, Stethoscope, Store } from 'lucide-react';
 
 export const Navbar: React.FC = () => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { isLoggedIn, isAdmin, user, logout, openAuthModal } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const { theme, toggleTheme, mounted } = useTheme();
 
@@ -29,11 +45,34 @@ export const Navbar: React.FC = () => {
     { href: '/soil-health', label: t.nav.soilHealth, icon: FlaskConical },
     { href: '/fertilizer-guide', label: t.nav.fertilizerGuide, icon: Sprout },
     { href: '/ai-assistant', label: t.nav.aiAssistant, icon: Bot },
-    { href: '/farm-plan', label: 'Farm plan', icon: CalendarDays },
-    { href: '/crop-doctor', label: 'Crop check', icon: Stethoscope },
+    { href: '/farm-plan', label: language === 'hi' ? 'खेत की योजना' : 'Farm plan', icon: CalendarDays },
+    { href: '/crop-doctor', label: language === 'hi' ? 'फसल जांच' : 'Crop check', icon: Stethoscope },
     { href: '/admin', label: t.nav.admin, icon: ShieldAlert },
   ];
   const visibleNavLinks = navLinks.filter((link) => link.href !== '/admin' || isAdmin);
+  const primaryHrefs = ['/dashboard', '/weather', '/mandi', '/crop-advisor'];
+  const primaryNavLinks = visibleNavLinks.filter((link) => primaryHrefs.includes(link.href));
+  const moreNavLinks = visibleNavLinks.filter((link) => !primaryHrefs.includes(link.href));
+  const moreMenuActive = moreNavLinks.some((link) => isRouteActive(pathname, link.href));
+  const moreLabel = language === 'hi' ? 'अधिक' : 'More';
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+    setMoreMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen && !moreMenuOpen) return;
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileMenuOpen(false);
+        setMoreMenuOpen(false);
+      }
+    };
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [mobileMenuOpen, moreMenuOpen]);
 
   const handleLogout = async () => {
     setLogoutError(null);
@@ -46,154 +85,175 @@ export const Navbar: React.FC = () => {
     }
   };
 
+  const renderNavLink = (link: typeof navLinks[number], compact = false) => {
+    const Icon = link.icon;
+    const active = isRouteActive(pathname, link.href);
+
+    return (
+      <ProtectedLink
+        key={link.href}
+        href={link.href}
+        aria-current={active ? 'page' : undefined}
+        onClick={() => {
+          setMobileMenuOpen(false);
+          setMoreMenuOpen(false);
+        }}
+        className={`flex items-center gap-2 rounded-xl font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-agri-green-600 ${
+          compact ? 'min-h-11 px-3 py-2.5 text-sm' : 'min-h-10 px-2.5 py-2 text-[11px] 2xl:px-3 2xl:text-xs'
+        } ${
+          active
+            ? 'bg-agri-green-100 text-agri-green-900 dark:bg-emerald-950 dark:text-emerald-200'
+            : 'text-slate-700 hover:bg-emerald-50 hover:text-agri-green-900 dark:text-slate-200 dark:hover:bg-slate-800'
+        }`}
+      >
+        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 truncate">{link.label}</span>
+      </ProtectedLink>
+    );
+  };
+
   return (
-    <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur border-b border-emerald-100 dark:border-slate-800 shadow-sm transition-colors">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          
-          {/* Brand Logo with Official AgriMatter Logo Image */}
-          <Link href="/" className="flex items-center space-x-2 py-1">
-            <div className="relative w-10 h-10 overflow-hidden rounded-xl bg-white border border-emerald-200 shadow-sm flex items-center justify-center p-0.5">
+    <header className="sticky top-0 z-40 border-b border-emerald-100/80 bg-white/95 shadow-sm backdrop-blur-xl transition-colors dark:border-slate-800 dark:bg-slate-950/95">
+      <div className="mx-auto max-w-7xl px-3 sm:px-6 xl:px-8">
+        <div className="flex min-h-16 items-center justify-between gap-3">
+          <Link href="/" className="flex min-w-0 shrink-0 items-center gap-2 rounded-xl py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-agri-green-600" aria-label="AgriMatter home">
+            <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl border border-emerald-200 bg-white p-0.5 shadow-sm">
               <Image
                 src="/agrimatter-logo.jpg"
-                alt="AgriMatter Logo"
+                alt=""
                 width={40}
                 height={40}
                 className="h-full w-full object-contain"
+                priority
               />
-            </div>
-            <div>
-              <span className="text-xl font-black text-agri-green-900 tracking-tight leading-none">AgriMatter</span>
-              <span className="block text-[9px] font-bold text-agri-brown-700 uppercase tracking-wider mt-0.5">SMARTER FARMING</span>
-            </div>
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-lg font-black leading-tight tracking-tight text-agri-green-900 dark:text-emerald-300 sm:text-xl">AgriMatter</span>
+              <span className="hidden text-[9px] font-bold uppercase tracking-[0.14em] text-slate-500 sm:block dark:text-slate-400">Smarter farming</span>
+            </span>
           </Link>
 
-          {/* Desktop Navigation Links */}
-          <nav className="hidden lg:flex items-center space-x-1">
-            {visibleNavLinks.map((link) => {
-              const Icon = link.icon;
-              const isActive = pathname === link.href;
-              return (
-                <ProtectedLink
-                  key={link.href}
-                  href={link.href}
-                  className={`flex items-center space-x-1.5 px-3 py-2 rounded-lg text-xs font-bold transition-all ${
-                    isActive
-                      ? 'bg-agri-green-100 text-agri-green-900'
-                      : 'text-gray-700 hover:bg-emerald-50 hover:text-agri-green-800'
+          <nav aria-label="Primary navigation" className="hidden items-center gap-0.5 xl:flex">
+            {primaryNavLinks.map((link) => renderNavLink(link))}
+            {moreNavLinks.length > 0 && (
+              <div className="relative">
+                <button
+                  type="button"
+                  id="desktop-services-toggle"
+                  aria-expanded={moreMenuOpen}
+                  aria-controls="desktop-more-menu"
+                  onClick={() => setMoreMenuOpen((open) => !open)}
+                  className={`inline-flex min-h-10 items-center gap-1 rounded-xl px-2.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-agri-green-600 2xl:px-3 ${
+                    moreMenuOpen || moreMenuActive
+                      ? 'bg-agri-green-100 text-agri-green-900 dark:bg-emerald-950 dark:text-emerald-200'
+                      : 'text-slate-700 hover:bg-emerald-50 hover:text-agri-green-900 dark:text-slate-200 dark:hover:bg-slate-800'
                   }`}
                 >
-                  <Icon className="w-4 h-4" />
-                  <span>{link.label}</span>
-                </ProtectedLink>
-              );
-            })}
+                  <span>{moreLabel}</span>
+                  <ChevronDown className={`h-3.5 w-3.5 transition-transform ${moreMenuOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+                </button>
+                {moreMenuOpen && (
+                  <div
+                    id="desktop-more-menu"
+                    aria-labelledby="desktop-services-toggle"
+                    className="absolute right-0 top-full z-50 mt-2 grid w-64 gap-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+                  >
+                    {moreNavLinks.map((link) => renderNavLink(link, true))}
+                  </div>
+                )}
+              </div>
+            )}
           </nav>
 
-          {/* Right Action Items */}
-          <div className="hidden sm:flex items-center space-x-3">
+          <div className="hidden shrink-0 items-center gap-2 xl:flex">
             <LanguageToggle />
             <button
               type="button"
               onClick={toggleTheme}
-              className="p-2 rounded-xl border border-emerald-200 dark:border-slate-700 text-agri-green-800 dark:text-amber-300 hover:bg-emerald-50 dark:hover:bg-slate-800 transition-colors"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-agri-green-800 transition-colors hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-agri-green-600 dark:border-slate-700 dark:text-amber-300 dark:hover:bg-slate-800"
               aria-label={mounted && theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               title={mounted && theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             >
-              {mounted && theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              {mounted && theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
 
             {isLoggedIn ? (
-              <div className="flex items-center space-x-2">
+              <>
                 <Link
                   href="/profile"
-                  className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-agri-green-50 text-agri-green-900 border border-agri-green-200 text-xs font-bold hover:bg-agri-green-100"
+                  className="flex min-h-10 max-w-40 items-center gap-2 rounded-xl border border-emerald-100 bg-emerald-50 px-3 text-xs font-bold text-agri-green-900 transition-colors hover:bg-emerald-100 dark:border-slate-700 dark:bg-slate-900 dark:text-emerald-200 dark:hover:bg-slate-800"
                 >
-                  <User className="w-4 h-4 text-agri-green-700" />
-                  <span>{user?.full_name || 'Farmer Profile'}</span>
+                  <User className="h-4 w-4 shrink-0 text-agri-green-700" aria-hidden="true" />
+                  <span className="truncate">{user?.full_name || t.nav.profile}</span>
                 </Link>
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="px-3 py-1.5 rounded-xl border border-red-200 text-xs font-bold text-red-700 hover:bg-red-50"
+                  className="min-h-10 rounded-xl border border-red-200 px-3 text-xs font-bold text-red-700 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/40"
                 >
                   {t.nav.logout}
                 </button>
-              </div>
+              </>
             ) : (
               <button
                 type="button"
                 onClick={openAuthModal}
-                className="px-4 py-2 text-xs font-bold text-white bg-agri-green-700 hover:bg-agri-green-800 rounded-xl transition"
+                className="min-h-10 rounded-xl bg-agri-green-700 px-4 text-xs font-bold text-white transition-colors hover:bg-agri-green-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-agri-green-600 focus-visible:ring-offset-2"
               >
                 {t.nav.login}
               </button>
             )}
           </div>
 
-          {/* Mobile Menu Hamburger */}
-          <div className="flex items-center space-x-2 lg:hidden">
+          <div className="flex shrink-0 items-center gap-1 xl:hidden">
             <LanguageToggle />
             <button
               type="button"
               onClick={toggleTheme}
-              className="p-2 text-agri-green-800 dark:text-amber-300 rounded-lg hover:bg-emerald-50 dark:hover:bg-slate-800 focus:outline-none"
+              className="flex h-10 w-10 items-center justify-center rounded-xl text-agri-green-800 transition-colors hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-agri-green-600 dark:text-amber-300 dark:hover:bg-slate-800"
               aria-label={mounted && theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             >
-              {mounted && theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+              {mounted && theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
             </button>
             <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 text-gray-700 dark:text-slate-200 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 focus:outline-none"
-              aria-label="Toggle menu"
+              type="button"
+              onClick={() => setMobileMenuOpen((open) => !open)}
+              className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-agri-green-600 dark:text-slate-200 dark:hover:bg-slate-800"
+              aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-navigation"
             >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
           </div>
         </div>
       </div>
+
       {logoutError && (
-        <p role="alert" className="mx-auto max-w-7xl px-4 pb-2 text-right text-xs font-semibold text-red-700 sm:px-6 lg:px-8">
+        <p role="alert" className="mx-auto max-w-7xl px-4 pb-2 text-right text-xs font-semibold text-red-700 sm:px-6 xl:px-8">
           {logoutError}
         </p>
       )}
 
-      {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="lg:hidden border-b border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-4 pt-2 pb-4 space-y-2">
-          {visibleNavLinks.map((link) => {
-            const Icon = link.icon;
-            const isActive = pathname === link.href;
-            return (
-              <ProtectedLink
-                key={link.href}
-                href={link.href}
-                onClick={() => setMobileMenuOpen(false)}
-                className={`flex items-center space-x-3 px-3 py-3 rounded-xl text-sm font-bold ${
-                  isActive ? 'bg-agri-green-700 text-white' : 'text-gray-800 hover:bg-emerald-50'
-                }`}
-              >
-                <Icon className="w-5 h-5" />
-                <span>{link.label}</span>
-              </ProtectedLink>
-            );
-          })}
-          
-          <div className="pt-2 border-t border-gray-100 flex items-center justify-between">
+        <div id="mobile-navigation" className="border-t border-slate-100 bg-white px-3 py-3 dark:border-slate-800 dark:bg-slate-950 sm:px-6 xl:hidden">
+          <nav aria-label="Mobile navigation" className="mx-auto grid max-w-7xl grid-cols-2 gap-1.5 sm:grid-cols-3">
+            {visibleNavLinks.map((link) => renderNavLink(link, true))}
+          </nav>
+          <div className="mx-auto mt-3 flex max-w-7xl flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 dark:border-slate-800">
             <Link
               href="/profile"
               onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center space-x-2 text-sm font-bold text-gray-700 py-2"
+              className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-xl px-2 text-sm font-bold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-900"
             >
-              <User className="w-5 h-5 text-agri-green-700" />
-              <span>{user?.full_name || t.nav.profile}</span>
+              <User className="h-4 w-4 shrink-0 text-agri-green-700" aria-hidden="true" />
+              <span className="max-w-[12rem] truncate">{user?.full_name || t.nav.profile}</span>
             </Link>
-
             {isLoggedIn ? (
               <button
                 type="button"
                 onClick={handleLogout}
-                className="text-xs font-bold text-red-600 hover:underline"
+                className="min-h-11 rounded-xl px-3 text-sm font-bold text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40"
               >
                 {t.nav.logout}
               </button>
@@ -204,7 +264,7 @@ export const Navbar: React.FC = () => {
                   setMobileMenuOpen(false);
                   openAuthModal();
                 }}
-                className="text-xs font-bold text-agri-green-800"
+                className="min-h-11 rounded-xl px-3 text-sm font-bold text-agri-green-800 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-slate-900"
               >
                 {t.nav.login}
               </button>
@@ -215,3 +275,7 @@ export const Navbar: React.FC = () => {
     </header>
   );
 };
+
+function isRouteActive(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}

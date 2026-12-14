@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
+import { firestore } from '@/lib/firebase';
 import {
   WeatherForecast,
   WeatherFreshness,
@@ -23,14 +25,21 @@ export function useWeather() {
   const [error, setError] = useState<string | null>(null);
   const [locationReady, setLocationReady] = useState(false);
   const requestSequence = useRef(0);
+  const locationSaveSequence = useRef(0);
+  const currentLocation = useRef<WeatherLocation | null>(null);
+  const [locationSaveStatus, setLocationSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [locationSaveError, setLocationSaveError] = useState<string | null>(null);
   const userId = user?.uid || user?.id;
 
   useEffect(() => {
     setLocationReady(false);
+    currentLocation.current = null;
     setLocation(null);
     setWeather(null);
     setFreshness('unavailable');
     setError(null);
+    setLocationSaveStatus('idle');
+    setLocationSaveError(null);
     if (!authReady) return;
 
     if (!userId) {
@@ -38,21 +47,76 @@ export function useWeather() {
       return;
     }
 
-    try {
-      const saved = window.localStorage.getItem(getLocationStorageKey(userId));
-      if (saved) {
-        const parsed: unknown = JSON.parse(saved);
-        if (isWeatherLocation(parsed)) {
-          setLocation(parsed);
-        } else {
-          setError('Your saved weather location is invalid. Choose a location again.');
-        }
-      }
-    } catch {
-      setError('Could not read your saved weather location. Choose a location again.');
-    } finally {
+    if (!firestore) {
+      const cachedLocation = readCachedLocation(userId);
+      currentLocation.current = cachedLocation;
+      setLocation(cachedLocation);
+      setLocationSaveStatus(cachedLocation ? 'error' : 'idle');
+      setLocationSaveError(cachedLocation ? 'Firebase is unavailable; this location is only saved on this device.' : null);
       setLocationReady(true);
+      return;
     }
+
+    let active = true;
+    let migrationStarted = false;
+    const locationRef = doc(firestore, 'users', userId, 'preferences', 'weather');
+    const unsubscribe = onSnapshot(locationRef, (snapshot) => {
+      if (!active) return;
+
+      const savedLocation: unknown = snapshot.exists() ? snapshot.data().location : null;
+      if (isWeatherLocation(savedLocation)) {
+        if (!sameLocation(currentLocation.current, savedLocation)) {
+          currentLocation.current = savedLocation;
+          setLocation(savedLocation);
+          setWeather(null);
+          setFreshness('unavailable');
+        }
+        cacheLocation(userId, savedLocation);
+        setLocationSaveStatus('saved');
+        setLocationSaveError(null);
+      } else if (!snapshot.exists() && !migrationStarted) {
+        migrationStarted = true;
+        const cachedLocation = readCachedLocation(userId);
+        currentLocation.current = cachedLocation;
+        setLocation(cachedLocation);
+        if (cachedLocation) {
+          setLocationSaveStatus('saving');
+          void setDoc(locationRef, {
+            location: cachedLocation,
+            updatedAt: serverTimestamp(),
+          }, { merge: true }).catch((saveError: unknown) => {
+            console.error('Could not migrate the saved weather location to Firestore:', saveError);
+            if (!active) return;
+            setLocationSaveStatus('error');
+            setLocationSaveError('Your location is available on this device but could not be saved to your Firebase account.');
+          });
+        }
+      } else if (snapshot.exists()) {
+        currentLocation.current = null;
+        setLocation(null);
+        setLocationSaveStatus('error');
+        setLocationSaveError('The saved weather location is invalid. Choose a location again.');
+      } else {
+        currentLocation.current = null;
+        setLocation(null);
+      }
+
+      setLocationReady(true);
+    }, (loadError) => {
+      console.error('Could not load the preferred weather location from Firestore:', loadError);
+      if (!active) return;
+      const cachedLocation = readCachedLocation(userId);
+      currentLocation.current = cachedLocation;
+      setLocation(cachedLocation);
+      setLocationSaveStatus(cachedLocation ? 'error' : 'idle');
+      setLocationSaveError('Could not sync your preferred location from Firebase. You can still choose a location for this session.');
+      setLocationReady(true);
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [authReady, userId]);
 
   const refresh = useCallback(async (forceRefresh = false) => {
@@ -95,20 +159,41 @@ export function useWeather() {
 
   const selectLocation = useCallback((candidate: WeatherLocationCandidate, source: WeatherLocation['source']) => {
     requestSequence.current += 1;
+    const saveRequestId = ++locationSaveSequence.current;
     const nextLocation: WeatherLocation = { ...candidate, source };
+    currentLocation.current = nextLocation;
     setLocation(nextLocation);
     setWeather(null);
     setFreshness('unavailable');
     setError(null);
+    setLocationSaveError(null);
     setLocationCandidates([]);
 
-    if (userId) {
-      try {
-        window.localStorage.setItem(getLocationStorageKey(userId), JSON.stringify(nextLocation));
-      } catch {
-        setError('Location selected, but it could not be saved on this device.');
-      }
+    if (!userId) {
+      setLocationSaveStatus('error');
+      setLocationSaveError('Sign in to save this preferred location to your Firebase account. It is selected for this page only.');
+      return;
     }
+
+    if (!firestore) {
+      setLocationSaveStatus('error');
+      setLocationSaveError('Location selected for this session, but Firebase is unavailable to save your preference.');
+      return;
+    }
+
+    cacheLocation(userId, nextLocation);
+    setLocationSaveStatus('saving');
+    void setDoc(doc(firestore, 'users', userId, 'preferences', 'weather'), {
+      location: nextLocation,
+      updatedAt: serverTimestamp(),
+    }, { merge: true }).then(() => {
+      if (locationSaveSequence.current === saveRequestId) setLocationSaveStatus('saved');
+    }).catch((saveError: unknown) => {
+      console.error('Could not save the preferred weather location to Firestore:', saveError);
+      if (locationSaveSequence.current !== saveRequestId) return;
+      setLocationSaveStatus('error');
+      setLocationSaveError('Location selected for this session, but could not be saved to your Firebase account.');
+    });
   }, [userId]);
 
   const requestCurrentLocation = useCallback(() => new Promise<void>((resolve, reject) => {
@@ -176,6 +261,8 @@ export function useWeather() {
     locationCandidates,
     error,
     locationReady,
+    locationSaveStatus,
+    locationSaveError,
     selectLocation,
     requestCurrentLocation,
     searchLocations,
@@ -186,6 +273,25 @@ export function useWeather() {
 
 function getLocationStorageKey(userId: string): string {
   return `agrimatter_weather_location_${userId}`;
+}
+
+function readCachedLocation(userId: string): WeatherLocation | null {
+  try {
+    const saved = window.localStorage.getItem(getLocationStorageKey(userId));
+    if (!saved) return null;
+    const parsed: unknown = JSON.parse(saved);
+    return isWeatherLocation(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function cacheLocation(userId: string, location: WeatherLocation): void {
+  try {
+    window.localStorage.setItem(getLocationStorageKey(userId), JSON.stringify(location));
+  } catch (error) {
+    console.warn('Could not cache the preferred weather location on this device:', error);
+  }
 }
 
 function isWeatherLocation(value: unknown): value is WeatherLocation {
@@ -201,4 +307,14 @@ function isWeatherLocation(value: unknown): value is WeatherLocation {
     && location.longitude <= 180
     && typeof location.label === 'string'
     && ['gps', 'manual', 'profile'].includes(location.source || '');
+}
+
+function sameLocation(
+  current: WeatherLocation | null,
+  next: WeatherLocation
+): boolean {
+  return current?.latitude === next.latitude
+    && current.longitude === next.longitude
+    && current.label === next.label
+    && current.source === next.source;
 }
